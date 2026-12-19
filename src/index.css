@@ -1,18 +1,25 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  --color-navy-950: #091D40;
-  --color-accent-orange: #FF5F07;
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
 @layer base {
   html,
   body {
-    background-color: #ffffff;
-    color: #091d40;
+    background-color: #EEF4FA;
+    color: #1E293B;
     font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.6;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    letter-spacing: -0.02em;
   }
 }
 
@@ -26,9 +33,12 @@
     margin: 14mm;
   }
 
-  body {
+  html,
+  body,
+  #root {
     background: #ffffff !important;
-    color: #091d40 !important;
+    color: #0F172A !important;
+    font-size: 13px !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
@@ -38,6 +48,10 @@
   }
 
   .print-only {
+    display: block !important;
+  }
+
+  .print-show-all {
     display: block !important;
   }
 
@@ -51,5 +65,36 @@
     max-width: 100% !important;
     margin: 0 !important;
     padding: 0 !important;
+  }
+
+  .print-ink-header {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #0F172A !important;
+    border-bottom: 1.5px solid #0F172A !important;
+  }
+
+  .print-ink-header * {
+    color: #0F172A !important;
+    background: transparent !important;
+    border-color: #CBD5E1 !important;
+  }
+
+  section,
+  article {
+    box-shadow: none !important;
+  }
+
+  #clinical-brief-section .grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  #clinical-brief-section a {
+    color: #0F172A !important;
+    text-decoration: none !important;
+  }
+
+  #biophysics-section [role="list"] {
+    grid-template-columns: repeat(19, minmax(0, 1fr)) !important;
   }
 }

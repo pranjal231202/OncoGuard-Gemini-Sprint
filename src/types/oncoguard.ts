@@ -126,9 +126,54 @@ export interface AlphaFoldMetadata {
   pdbUrl: string;
   cifUrl?: string;
   plddtDocUrl?: string;
+  amAnnotationsUrl?: string;
   latestVersion?: number;
   sequenceStart?: number;
   sequenceEnd?: number;
+}
+
+export type AlphaMissenseClass =
+  | 'likely_pathogenic'
+  | 'ambiguous'
+  | 'likely_benign';
+
+export interface AlphaMissenseSubstitution {
+  wt: string;
+  pos: number;
+  mut: string;
+  variant: string;
+  score: number;
+  classification: AlphaMissenseClass;
+  rawClass: string;
+}
+
+export interface AlphaMissenseProteinData {
+  uniprotId: string;
+  sourceUrl: string;
+  rowCount: number;
+  variantsByKey: Map<string, AlphaMissenseSubstitution>;
+  substitutionsByPos: Map<number, AlphaMissenseSubstitution[]>;
+  meanScoreByPos: Map<number, number>;
+}
+
+export interface AlphaMissenseVariantSummary {
+  uniprotId: string;
+  variant: string;
+  wt: string;
+  pos: number;
+  mut: string;
+  score: number | null;
+  classification: AlphaMissenseClass | null;
+  classificationLabel: string | null;
+  rawClass: string | null;
+  positionMeanScore: number | null;
+  positionMeanClass: AlphaMissenseClass | null;
+  positionMeanClassLabel: string | null;
+  likelyPathogenicCount: number;
+  ambiguousCount: number;
+  likelyBenignCount: number;
+  positionSubstitutions: AlphaMissenseSubstitution[];
+  sourceUrl: string;
 }
 
 export interface ClinicalTrialStudy {
@@ -137,6 +182,138 @@ export interface ClinicalTrialStudy {
   phases: string[];
   overallStatus: string;
   conditions: string[];
+}
+
+export type ClinicalBriefAudience = 'oncologist' | 'structural_biologist';
+
+export interface GroundingCitation {
+  title: string;
+  url: string;
+  domain: string;
+}
+
+export interface SearchSuggestion {
+  label: string;
+  url: string;
+}
+
+export interface ClinicalBriefSection {
+  id: '01' | '02' | '03';
+  title: string;
+  content: string;
+}
+
+export interface ClinicalBriefResult {
+  audience: ClinicalBriefAudience;
+  model: string;
+  generatedAt: string;
+  caseKey: string;
+  sections: ClinicalBriefSection[];
+  citations: GroundingCitation[];
+  searchSuggestions: SearchSuggestion[];
+  webSearchQueries: string[];
+  disclaimer: string;
+}
+
+export interface NgsParseResult {
+  gene: string;
+  uniprotId: string;
+  mutation: string;
+  failingDrug: string;
+  cancerType: string;
+  confidenceNote: string;
+}
+
+export interface ClinicalBriefRequestPayload {
+  audience: ClinicalBriefAudience;
+  geneSymbol: string;
+  uniprotId: string;
+  mutationRaw: string;
+  failingDrug: string;
+  mode: 'af3_poc' | 'live_lookup';
+  qcStatus: {
+    label: string;
+    plddt: number | null;
+    iptm: number | null;
+    stericClashDetected: boolean;
+    stericClashDistanceA: number | null;
+    sequenceMismatchNote?: string | null;
+  };
+  af3Context?: {
+    activeStateLabel: string;
+    activeStateKey: Af3StateKey;
+    activePtm: number;
+    activeIptm: number | null;
+    activeInterfacePaeMinA: number | null;
+    activeRes790Plddt: number;
+    activeMeanPlddt: number;
+    activeBuriedSasaA2: number;
+    activePocketVolumeA3: number;
+    activeWaters: number;
+    activeDrugDistA: number | null;
+    wtDrugDistA: number;
+    mutDrugDistA: number;
+    wtBuriedSasaA2: number;
+    mutBuriedSasaA2: number;
+    wtPocketVolumeA3: number;
+    mutPocketVolumeA3: number;
+    wtRes790Plddt: number;
+    mutRes790Plddt: number;
+    mutGlobalIptm: number;
+    newlyCrowdedNeighbors: Array<{
+      residue: string;
+      uniprot_pos: number;
+      min_dist_A: number;
+      state: string;
+    }>;
+    activeNeighbors5A: Array<{
+      residue: string;
+      uniprot_pos: number;
+      min_dist_A: number;
+      isNewMutantContact?: boolean;
+    }>;
+  };
+  biophysicsContext?: {
+    blosum62: number;
+    blosumInterpretation: string;
+    wtCharge: number;
+    mutCharge: number;
+    chargeDelta: number;
+    chargeSummary: string;
+    wtHydrophobicity: number;
+    mutHydrophobicity: number;
+    hydrophobicityDelta: number;
+    hydrophobicitySummary: string;
+    wtVolume: number;
+    mutVolume: number;
+    volumeDelta: number;
+    volumeSummary: string;
+    mutationPlddt: number | null;
+    neighbors5A: Array<{
+      resName: string;
+      resSeq: number;
+      chainId: string;
+      minDistance: number;
+      closestAtomTarget: string;
+      closestAtomNeighbor: string;
+      propertyClass: string;
+    }>;
+  };
+  alphaMissenseContext?: {
+    variant: string;
+    variantScore: number | null;
+    variantClass: string | null;
+    positionMeanScore: number | null;
+    positionMeanClass: string | null;
+    likelyPathogenicCount: number;
+    totalSubstitutionsAtPos: number;
+  };
+  trials: Array<{
+    nctId: string;
+    briefTitle: string;
+    phases: string[];
+    overallStatus: string;
+  }>;
 }
 
 export interface ThreeDmolAtom {

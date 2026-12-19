@@ -1,4 +1,10 @@
-import { AlphaFoldMetadata, ClinicalTrialStudy } from '../types/oncoguard';
+import {
+  AlphaFoldMetadata,
+  ClinicalBriefRequestPayload,
+  ClinicalBriefResult,
+  ClinicalTrialStudy,
+  NgsParseResult,
+} from '../types/oncoguard';
 
 const UNIPROT_ACCESSION_REGEX =
   /^([OPQ][0-9][A-Z0-9]{3}[0-9]|[A-NR-Z][0-9]([A-Z][A-Z0-9]{2}[0-9]){1,2})$/i;
@@ -107,6 +113,10 @@ export async function fetchAlphaFoldStructure(
     pdbUrl: entry.pdbUrl,
     cifUrl: entry.cifUrl,
     plddtDocUrl: entry.plddtDocUrl,
+    amAnnotationsUrl:
+      typeof entry.amAnnotationsUrl === 'string' && entry.amAnnotationsUrl.trim().length > 0
+        ? entry.amAnnotationsUrl.trim()
+        : undefined,
     latestVersion: entry.latestVersion,
     sequenceStart: entry.sequenceStart,
     sequenceEnd: entry.sequenceEnd,
@@ -179,3 +189,109 @@ export async function fetchRecruitingTrials(
     };
   });
 }
+
+export class ClinicalBriefApiError extends Error {
+  status: number;
+  code: string;
+  retryable: boolean;
+
+  constructor(message: string, status: number, code: string, retryable: boolean) {
+    super(message);
+    this.name = 'ClinicalBriefApiError';
+    this.status = status;
+    this.code = code;
+    this.retryable = retryable;
+  }
+}
+
+export async function requestClinicalBrief(
+  payload: ClinicalBriefRequestPayload,
+  signal?: AbortSignal
+): Promise<ClinicalBriefResult> {
+  let res: Response;
+  try {
+    res = await fetch('/api/clinical-brief', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+      signal,
+    });
+  } catch (err) {
+    if ((err as Error).name === 'AbortError') throw err;
+    throw new ClinicalBriefApiError(
+      'Unable to reach the OncoGuard Clinical Brief service. Check your connection and retry.',
+      0,
+      'NETWORK_ERROR',
+      true
+    );
+  }
+
+  let data: Record<string, unknown> = {};
+  try {
+    data = (await res.json()) as Record<string, unknown>;
+  } catch {
+    data = {};
+  }
+
+  if (!res.ok) {
+    const message =
+      typeof data.error === 'string' && data.error.trim().length > 0
+        ? data.error
+        : `Clinical Brief request failed with HTTP ${res.status}.`;
+    const code = typeof data.code === 'string' ? data.code : `HTTP_${res.status}`;
+    const retryable =
+      typeof data.retryable === 'boolean'
+        ? data.retryable
+        : res.status === 429 || res.status === 503 || res.status >= 500;
+    throw new ClinicalBriefApiError(message, res.status, code, retryable);
+  }
+
+  return data as unknown as ClinicalBriefResult;
+}
+
+export async function parseNgsReport(
+  reportText: string,
+  signal?: AbortSignal
+): Promise<NgsParseResult> {
+  let res: Response;
+  try {
+    res = await fetch('/api/parse-ngs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reportText }),
+      signal,
+    });
+  } catch (err) {
+    if ((err as Error).name === 'AbortError') throw err;
+    throw new ClinicalBriefApiError(
+      'Unable to reach the OncoGuard NGS Auto-Triage service. Check your connection and retry.',
+      0,
+      'NETWORK_ERROR',
+      true
+    );
+  }
+
+  let data: Record<string, unknown> = {};
+  try {
+    data = (await res.json()) as Record<string, unknown>;
+  } catch {
+    data = {};
+  }
+
+  if (!res.ok) {
+    const message =
+      typeof data.error === 'string' && data.error.trim().length > 0
+        ? data.error
+        : `NGS report extraction failed with HTTP ${res.status}.`;
+    const code = typeof data.code === 'string' ? data.code : `HTTP_${res.status}`;
+    const retryable =
+      typeof data.retryable === 'boolean'
+        ? data.retryable
+        : res.status === 429 || res.status === 503 || res.status >= 500;
+    throw new ClinicalBriefApiError(message, res.status, code, retryable);
+  }
+
+  return data as unknown as NgsParseResult;
+}
+
+

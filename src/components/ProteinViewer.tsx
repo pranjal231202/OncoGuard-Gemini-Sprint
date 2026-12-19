@@ -13,13 +13,16 @@ import { EGFR_AF3_STATE_ORDER, EGFR_AF3_STATES } from '../data/pocPresets';
 import {
   Af3StateKey,
   AlphaFoldMetadata,
+  AlphaMissenseProteinData,
   NeighborResidue,
   ThreeDmolAtom,
   ThreeDmolViewer,
 } from '../types/oncoguard';
+import { getAlphaMissense3DColor } from '../utils/alphaMissense';
 
 export interface ProteinViewerHandle {
   captureSnapshot: () => string | null;
+  resizeAndRender: () => void;
 }
 
 interface ProteinViewerProps {
@@ -41,6 +44,9 @@ interface ProteinViewerProps {
   onRetryLoadCif?: () => void;
   onUploadAf3Cif: (stateKey: Af3StateKey, fileName: string, cifText: string) => void;
   printSnapshot?: string | null;
+  onSnapshotCaptured?: (dataUri: string) => void;
+  alphaMissenseData?: AlphaMissenseProteinData | null;
+  isLoadingAlphaMissense?: boolean;
 }
 
 function getAlphaFoldPlddtColor(atom: { b?: number }): string {
@@ -87,6 +93,9 @@ export const ProteinViewer = React.forwardRef<ProteinViewerHandle, ProteinViewer
       onRetryLoadCif,
       onUploadAf3Cif,
       printSnapshot = null,
+      onSnapshotCaptured,
+      alphaMissenseData = null,
+      isLoadingAlphaMissense = false,
     },
     ref
   ) => {
@@ -95,6 +104,8 @@ export const ProteinViewer = React.forwardRef<ProteinViewerHandle, ProteinViewer
     const fileInputRef = useRef<HTMLInputElement | null>(null);
     const pocketSelectorRef = useRef<Record<string, unknown> | null>(null);
     const focusSelectorRef = useRef<Record<string, unknown> | null>(null);
+    const onSnapshotCapturedRef = useRef(onSnapshotCaptured);
+    onSnapshotCapturedRef.current = onSnapshotCaptured;
 
     const [scriptReady, setScriptReady] = useState<boolean>(
       () => typeof window !== 'undefined' && Boolean(window.$3Dmol)
@@ -102,28 +113,70 @@ export const ProteinViewer = React.forwardRef<ProteinViewerHandle, ProteinViewer
     const [scriptError, setScriptError] = useState<string | null>(null);
     const [renderError, setRenderError] = useState<string | null>(null);
     const [showPocketSurface, setShowPocketSurface] = useState<boolean>(true);
+    const [colorMode, setColorMode] = useState<'plddt' | 'alphamissense'>('plddt');
     const [uploadNotice, setUploadNotice] = useState<string | null>(null);
     const [hasBoundLigand, setHasBoundLigand] = useState<boolean>(false);
     const [measuredLigandDist, setMeasuredLigandDist] = useState<number | null>(null);
 
     const activeCif = isEgfrPocMode ? af3CifByState[activeAf3StateKey] : undefined;
     const isUsingLocalAf3Cif = Boolean(activeCif?.text);
+    const canColorByAlphaMissense =
+      !isUsingLocalAf3Cif && Boolean(pdbText) && Boolean(alphaMissenseData);
+    const effectiveColorMode: 'plddt' | 'alphamissense' =
+      canColorByAlphaMissense && colorMode === 'alphamissense'
+        ? 'alphamissense'
+        : 'plddt';
 
-    useImperativeHandle(ref, () => ({
-      captureSnapshot: () => {
-        try {
-          if (viewerRef.current) {
-            viewerRef.current.render();
-            const uri = viewerRef.current.pngURI();
-            if (uri && uri.startsWith('data:image/')) {
-              return uri;
-            }
-          }
-          const canvas = containerRef.current?.querySelector('canvas');
-          return canvas ? canvas.toDataURL('image/png') : null;
-        } catch {
+    const captureCurrentCanvas = (): string | null => {
+      try {
+        const container = containerRef.current;
+        if (!container || container.offsetWidth === 0 || container.offsetHeight === 0) {
           return null;
         }
+        if (viewerRef.current) {
+          viewerRef.current.render();
+          const uri = viewerRef.current.pngURI();
+          if (uri && uri.startsWith('data:image/')) {
+            return uri;
+          }
+        }
+        const canvas = container.querySelector('canvas');
+        return canvas ? canvas.toDataURL('image/png') : null;
+      } catch {
+        return null;
+      }
+    };
+
+    const scheduleSnapshotCache = (delayMs = 550) => {
+      return window.setTimeout(() => {
+        const uri = captureCurrentCanvas();
+        if (uri) {
+          onSnapshotCapturedRef.current?.(uri);
+        }
+      }, delayMs);
+    };
+
+    // Reset back to pLDDT if switching to a target without AlphaMissense data
+    useEffect(() => {
+      if (!isLoadingAlphaMissense && !alphaMissenseData && colorMode === 'alphamissense') {
+        setColorMode('plddt');
+      }
+    }, [alphaMissenseData, isLoadingAlphaMissense, colorMode]);
+
+    useImperativeHandle(ref, () => ({
+      captureSnapshot: () => captureCurrentCanvas(),
+      resizeAndRender: () => {
+        if (!viewerRef.current) return;
+        window.requestAnimationFrame(() => {
+          try {
+            viewerRef.current?.resize();
+            viewerRef.current?.render();
+            const uri = captureCurrentCanvas();
+            if (uri) onSnapshotCapturedRef.current?.(uri);
+          } catch {
+            // Ignore transient resize errors
+          }
+        });
       },
     }));
 
@@ -159,6 +212,8 @@ export const ProteinViewer = React.forwardRef<ProteinViewerHandle, ProteinViewer
       if (!isUsingLocalAf3Cif && !pdbText) {
         return;
       }
+
+      let snapTimer: number | null = null;
 
       try {
         setRenderError(null);
@@ -228,7 +283,7 @@ export const ProteinViewer = React.forwardRef<ProteinViewerHandle, ProteinViewer
               font: 'IBM Plex Mono, monospace',
               fontSize: 12,
               fontColor: '#FFFFFF',
-              backgroundColor: '#091D40',
+              backgroundColor: '#0F172A',
               backgroundOpacity: 0.92,
               borderThickness: 1,
               borderColor: '#FF5F07',
@@ -385,11 +440,22 @@ export const ProteinViewer = React.forwardRef<ProteinViewerHandle, ProteinViewer
 
           viewer.addModel(pdbText, 'pdb');
 
+          const activeColorFunc =
+            effectiveColorMode === 'alphamissense' && alphaMissenseData
+              ? (atom: { resi?: number }) => {
+                  const meanScore =
+                    typeof atom.resi === 'number'
+                      ? alphaMissenseData.meanScoreByPos.get(atom.resi)
+                      : undefined;
+                  return getAlphaMissense3DColor(meanScore);
+                }
+              : getAlphaFoldPlddtColor;
+
           viewer.setStyle(
             {},
             {
               cartoon: {
-                colorfunc: getAlphaFoldPlddtColor,
+                colorfunc: activeColorFunc,
                 thickness: 0.35,
               },
             }
@@ -491,7 +557,7 @@ export const ProteinViewer = React.forwardRef<ProteinViewerHandle, ProteinViewer
                 font: 'IBM Plex Mono, monospace',
                 fontSize: 12,
                 fontColor: '#FFFFFF',
-                backgroundColor: '#091D40',
+                backgroundColor: '#0F172A',
                 backgroundOpacity: 0.9,
                 borderThickness: 1,
                 borderColor: '#FF5F07',
@@ -508,6 +574,7 @@ export const ProteinViewer = React.forwardRef<ProteinViewerHandle, ProteinViewer
         }
 
         viewer.render();
+        snapTimer = scheduleSnapshotCache(600);
       } catch (err) {
         const msg =
           err instanceof Error
@@ -516,6 +583,10 @@ export const ProteinViewer = React.forwardRef<ProteinViewerHandle, ProteinViewer
         console.error('[OncoGuard 3Dmol] Render error:', err);
         setRenderError(msg);
       }
+
+      return () => {
+        if (snapTimer !== null) window.clearTimeout(snapTimer);
+      };
       // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [
       scriptReady,
@@ -526,6 +597,100 @@ export const ProteinViewer = React.forwardRef<ProteinViewerHandle, ProteinViewer
       metadata,
       mutationPos,
       mutationRaw,
+      neighbors5A,
+    ]);
+
+    // Update cartoon color smoothly when toggling pLDDT | AlphaMissense without resetting camera zoom
+    useEffect(() => {
+      const viewer = viewerRef.current;
+      if (!viewer || isUsingLocalAf3Cif || !pdbText) return;
+
+      let snapTimer: number | null = null;
+      try {
+        const activeColorFunc =
+          effectiveColorMode === 'alphamissense' && alphaMissenseData
+            ? (atom: { resi?: number }) => {
+                const meanScore =
+                  typeof atom.resi === 'number'
+                    ? alphaMissenseData.meanScoreByPos.get(atom.resi)
+                    : undefined;
+                return getAlphaMissense3DColor(meanScore);
+              }
+            : getAlphaFoldPlddtColor;
+
+        viewer.setStyle(
+          {},
+          {
+            cartoon: {
+              colorfunc: activeColorFunc,
+              thickness: 0.35,
+            },
+          }
+        );
+
+        const isEgfrStructure =
+          metadata?.uniprotId === 'P00533' ||
+          metadata?.gene === 'EGFR' ||
+          mutationPos === 790;
+
+        if (isEgfrStructure) {
+          const af2PocketNon790 = EGFR_AF2_POCKET_RESIDUES.filter((r) => r !== 790);
+          viewer.addStyle(
+            { resi: af2PocketNon790 },
+            {
+              stick: {
+                radius: 0.14,
+                color: '#3B82F6',
+                opacity: 0.9,
+              },
+            }
+          );
+        } else if (neighbors5A.length > 0) {
+          viewer.addStyle(
+            { resi: neighbors5A.map((n) => n.resSeq) },
+            {
+              stick: {
+                radius: 0.14,
+                color: '#3B82F6',
+                opacity: 0.85,
+              },
+            }
+          );
+        }
+
+        if (mutationPos !== null) {
+          viewer.addStyle(
+            { resi: mutationPos },
+            {
+              stick: {
+                radius: 0.3,
+                color: '#FF5F07',
+              },
+              sphere: {
+                radius: 0.6,
+                color: '#FF5F07',
+                opacity: 0.38,
+              },
+            }
+          );
+        }
+
+        viewer.render();
+        snapTimer = scheduleSnapshotCache(180);
+      } catch (err) {
+        console.warn('[OncoGuard 3Dmol] Color mode toggle skipped:', err);
+      }
+
+      return () => {
+        if (snapTimer !== null) window.clearTimeout(snapTimer);
+      };
+    }, [
+      effectiveColorMode,
+      alphaMissenseData,
+      isUsingLocalAf3Cif,
+      pdbText,
+      metadata,
+      mutationPos,
       neighbors5A,
     ]);
 
@@ -551,6 +716,7 @@ export const ProteinViewer = React.forwardRef<ProteinViewerHandle, ProteinViewer
         }
       }
       viewer.render();
+      scheduleSnapshotCache(180);
     };
 
     // Resize WebGL viewport cleanly on window resize
@@ -572,12 +738,14 @@ export const ProteinViewer = React.forwardRef<ProteinViewerHandle, ProteinViewer
         viewerRef.current.zoomTo({}, 400);
       }
       viewerRef.current.render();
+      scheduleSnapshotCache(500);
     };
 
     const handleResetView = () => {
       if (!viewerRef.current) return;
       viewerRef.current.zoomTo({}, 400);
       viewerRef.current.render();
+      scheduleSnapshotCache(500);
     };
 
     const handleCifFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -598,84 +766,213 @@ export const ProteinViewer = React.forwardRef<ProteinViewerHandle, ProteinViewer
       }
     };
 
-    const isEgfrContext =
-      isEgfrPocMode ||
-      metadata?.uniprotId === 'P00533' ||
-      metadata?.gene === 'EGFR';
-
     const viewerStatusText = isUsingLocalAf3Cif
       ? hasBoundLigand
-        ? 'Viewing: AlphaFold 3 Complex (Erlotinib Bound)'
-        : 'Viewing: AlphaFold 3 Apo (Unbound)'
+        ? 'AlphaFold 3 Complex · Erlotinib Bound'
+        : 'AlphaFold 3 Apo · Unbound'
       : isLoadingCif
-        ? `Loading /structures/${activeAf3StateKey}.cif...`
-        : isEgfrContext
-          ? 'Viewing: Live AF2 DB (Unbound — Upload/Bundle AF3 .cif to view Erlotinib)'
-          : 'Viewing: Live AF2 DB (Unbound Structure)';
+        ? `Loading ${activeAf3StateKey}.cif...`
+        : 'AlphaFold DB · Unbound Structure';
+
+    const activeAf3Metrics = isEgfrPocMode ? EGFR_AF3_STATES[activeAf3StateKey] : null;
+    const effectiveClashDist =
+      measuredLigandDist !== null
+        ? measuredLigandDist
+        : isUsingLocalAf3Cif
+          ? activeAf3Metrics?.min_res790_to_drug_dist_A ?? null
+          : null;
+    const isShowingStericClash =
+      effectiveClashDist !== null && effectiveClashDist < 2.2;
 
     return (
       <section
         id="viewer-section"
-        className="scroll-mt-24 bg-white border border-slate-200 rounded-lg overflow-hidden print-break-inside-avoid"
+        className="bg-white border border-slate-200/90 rounded-2xl shadow-md shadow-slate-900/5 overflow-hidden print-break-inside-avoid"
       >
-        {/* PoC 4-State Switcher + Local AF3 .cif Upload Bar */}
-        {isEgfrPocMode && (
-          <div className="no-print px-5 py-2.5 border-b border-slate-200 bg-slate-50/80 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/60 rounded-md">
+        {/* Sleek Deep-Slate Header Bar (#0F172A) with Vivid Color-Dot Legend Pills */}
+        <div className="print-ink-header bg-[#0F172A] text-white px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3 min-w-0">
+            <h2 className="text-[17px] font-bold tracking-tight text-white whitespace-nowrap">
+              3D Structural Viewer
+            </h2>
+            <span className="text-sm font-medium text-slate-300 truncate">
+              {viewerStatusText}
+            </span>
+          </div>
+
+          {/* Vivid Color-Dot Legend Pills */}
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {isUsingLocalAf3Cif && hasBoundLigand && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 px-3 py-1 text-xs font-semibold text-emerald-100 whitespace-nowrap">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0" aria-hidden="true" />
+                <span>Erlotinib AQ4</span>
+              </span>
+            )}
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-500/20 border border-orange-400/55 px-3 py-1 text-xs font-semibold text-orange-100 whitespace-nowrap">
+              <span className="w-2.5 h-2.5 rounded-full bg-orange-400 shrink-0" aria-hidden="true" />
+              <span className="font-mono">
+                {isUsingLocalAf3Cif
+                  ? activeAf3StateKey.includes('T790M')
+                    ? 'Met790'
+                    : 'Thr790'
+                  : mutationRaw}
+              </span>
+            </span>
+            {isShowingStericClash && effectiveClashDist !== null && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/25 border border-rose-400/65 px-3 py-1 text-xs font-bold text-rose-100 font-mono tabular-nums whitespace-nowrap">
+                <span className="relative flex h-2.5 w-2.5 shrink-0" aria-hidden="true">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500" />
+                </span>
+                <span>{effectiveClashDist.toFixed(2)} Å Clash</span>
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* PoC 4-State Switcher + Viewer Action Toolbar */}
+        <div className="no-print px-5 py-3 border-b border-slate-200 bg-slate-50/90 flex flex-wrap items-center justify-between gap-3">
+          {isEgfrPocMode ? (
+            <div className="inline-flex flex-wrap items-center gap-1.5 p-1 bg-slate-200/75 rounded-xl">
               {EGFR_AF3_STATE_ORDER.map((key) => {
                 const st = EGFR_AF3_STATES[key];
                 const isSelected = activeAf3StateKey === key;
-                const hasCif = Boolean(af3CifByState[key]?.text);
+                const stateHasClash =
+                  st.min_res790_to_drug_dist_A !== null &&
+                  st.min_res790_to_drug_dist_A < 2.2;
                 return (
                   <button
                     key={key}
                     type="button"
                     onClick={() => onSelectAf3State(key)}
-                    className={`px-2.5 py-1 text-xs font-semibold rounded transition-colors cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
+                    className={`px-3.5 py-1.5 text-[13px] font-bold rounded-lg transition-all cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
                       isSelected
-                        ? 'bg-white text-[#091D40] border border-slate-200'
-                        : 'text-slate-600 hover:text-[#091D40]'
+                        ? stateHasClash
+                          ? 'bg-rose-600 text-white shadow-sm'
+                          : 'bg-gradient-to-r from-indigo-600 to-teal-600 text-white shadow-sm'
+                        : 'text-slate-700 hover:text-slate-950 hover:bg-white/60'
                     }`}
                   >
                     <span>{st.shortLabel}</span>
-                    {hasCif && (
-                      <span className="text-[10px] font-mono text-emerald-700">
-                        CIF
+                    {stateHasClash && (
+                      <span
+                        className={`font-mono text-[11px] font-bold ${
+                          isSelected ? 'text-rose-100' : 'text-rose-600'
+                        }`}
+                      >
+                        1.60 Å
                       </span>
                     )}
                   </button>
                 );
               })}
             </div>
-
-            <div className="flex items-center gap-2 shrink-0">
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".cif,.mmcif"
-                onChange={handleCifFileChange}
-                className="hidden"
-              />
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 rounded-md border border-[#091D40] bg-white px-3 py-1.5 text-xs font-semibold text-[#091D40] hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              >
-                <Upload className="w-3.5 h-3.5 text-[#FF5F07]" />
-                <span>Upload AF3 .cif for Active State</span>
-              </button>
+          ) : (
+            <div className="flex flex-wrap items-center gap-2">
+              {!isUsingLocalAf3Cif && pdbText && (
+                <div
+                  role="group"
+                  aria-label="3D structure coloring mode"
+                  className="inline-flex items-center rounded-xl border border-violet-200 bg-violet-50/70 p-1 text-[13px]"
+                >
+                  <span className="px-2.5 font-semibold text-violet-900/75">Color:</span>
+                  <button
+                    type="button"
+                    onClick={() => setColorMode('plddt')}
+                    className={`px-3 py-1 rounded-lg font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                      effectiveColorMode === 'plddt'
+                        ? 'bg-[#0F172A] text-white shadow-xs'
+                        : 'text-slate-700 hover:text-slate-950'
+                    }`}
+                  >
+                    pLDDT
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setColorMode('alphamissense')}
+                    disabled={!canColorByAlphaMissense}
+                    title={
+                      canColorByAlphaMissense
+                        ? 'Color backbone by mean per-residue AlphaMissense score'
+                        : isLoadingAlphaMissense
+                          ? 'Loading AlphaMissense annotations...'
+                          : 'AlphaMissense unavailable for this target'
+                    }
+                    className={`px-3 py-1 rounded-lg font-bold transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap ${
+                      effectiveColorMode === 'alphamissense'
+                        ? 'bg-violet-600 text-white shadow-xs'
+                        : 'text-slate-700 hover:text-slate-950'
+                    }`}
+                  >
+                    AlphaMissense
+                  </button>
+                </div>
+              )}
             </div>
-          </div>
-        )}
+          )}
 
-        {/* Auto-load or Upload / Render Error Diagnostics */}
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleFocusPocket}
+              disabled={(!pdbText && !isUsingLocalAf3Cif) || (isLoading && !isUsingLocalAf3Cif)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] font-semibold rounded-lg border border-slate-300 bg-white text-slate-800 hover:border-indigo-400 hover:bg-indigo-50/50 disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Crosshair className="w-3.5 h-3.5 text-orange-500" />
+              <span>Focus Pocket</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleTogglePocketSurface}
+              disabled={(!pdbText && !isUsingLocalAf3Cif) || (isLoading && !isUsingLocalAf3Cif)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] font-semibold rounded-lg border transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-40 ${
+                showPocketSurface
+                  ? 'border-indigo-600 bg-indigo-600 text-white shadow-xs'
+                  : 'border-slate-300 bg-white text-slate-800 hover:border-indigo-400'
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span>Surface</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleResetView}
+              disabled={(!pdbText && !isUsingLocalAf3Cif) || (isLoading && !isUsingLocalAf3Cif)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] font-semibold rounded-lg border border-slate-300 bg-white text-slate-800 hover:border-slate-400 hover:bg-slate-50 disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Maximize2 className="w-3.5 h-3.5 text-slate-500" />
+              <span>Reset</span>
+            </button>
+            {isEgfrPocMode && (
+              <>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".cif,.mmcif"
+                  onChange={handleCifFileChange}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[13px] font-semibold text-slate-800 hover:border-teal-500 hover:bg-teal-50/50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                >
+                  <Upload className="w-3.5 h-3.5 text-teal-600" />
+                  <span>Upload .cif</span>
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Diagnostics Banner */}
         {(cifError || uploadNotice || renderError) && (
-          <div className="no-print px-5 py-2 bg-rose-50 border-b border-rose-200 flex flex-wrap items-center justify-between gap-2 text-xs text-rose-800">
+          <div className="no-print px-5 py-2.5 bg-rose-50 border-b border-rose-200 flex flex-wrap items-center justify-between gap-2 text-sm text-rose-800">
             <div className="flex items-center gap-2">
-              <AlertCircle className="w-3.5 h-3.5 text-rose-700 shrink-0" />
+              <AlertCircle className="w-4 h-4 text-rose-700 shrink-0" />
               <span>
                 {cifError
-                  ? `AF3 .cif auto-load issue (${activeAf3StateKey}): ${cifError}`
+                  ? `AF3 .cif load issue (${activeAf3StateKey}): ${cifError}`
                   : uploadNotice || renderError}
               </span>
             </div>
@@ -683,90 +980,17 @@ export const ProteinViewer = React.forwardRef<ProteinViewerHandle, ProteinViewer
               <button
                 type="button"
                 onClick={onRetryLoadCif}
-                className="inline-flex items-center gap-1 rounded border border-rose-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-rose-800 hover:bg-rose-100 cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1 rounded-lg border border-rose-300 bg-white px-2.5 py-1 text-xs font-semibold text-rose-800 hover:bg-rose-100 cursor-pointer whitespace-nowrap shrink-0"
               >
-                <RefreshCw className="w-3 h-3" />
+                <RefreshCw className="w-3.5 h-3.5" />
                 <span>Retry</span>
               </button>
             )}
           </div>
         )}
 
-        {/* Top Metadata & 3 Quick Viewer Toolbar Controls */}
-        <div className="px-5 py-3.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-white">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-sm font-semibold text-[#091D40]">
-                3D Structural Context
-              </h2>
-              <span
-                className={`inline-flex items-center rounded px-2 py-0.5 text-[11px] font-medium border whitespace-nowrap ${
-                  isUsingLocalAf3Cif && hasBoundLigand
-                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                    : isUsingLocalAf3Cif
-                      ? 'border-slate-300 bg-slate-100 text-[#091D40]'
-                      : 'border-amber-200 bg-amber-50 text-amber-900'
-                }`}
-              >
-                {viewerStatusText}
-              </span>
-            </div>
-
-            {isUsingLocalAf3Cif && activeCif ? (
-              <p className="text-xs text-slate-500 truncate max-w-2xl mt-1 font-mono tabular-nums">
-                /structures/{activeCif.name} · Local Res 95 = UniProt 790 (+695) ·{' '}
-                {EGFR_AF3_STATES[activeAf3StateKey].shortLabel}
-                {measuredLigandDist !== null
-                  ? ` · Measured 790–AQ4: ${measuredLigandDist.toFixed(2)} Å`
-                  : ''}
-              </p>
-            ) : (
-              metadata && (
-                <p className="text-xs text-slate-500 truncate max-w-2xl mt-1">
-                  {metadata.gene} ({metadata.uniprotId}) · {mutationRaw} · Failing:{' '}
-                  {failingDrug || '—'} · AlphaFold DB v{metadata.latestVersion || '—'}
-                </p>
-              )
-            )}
-          </div>
-
-          <div className="no-print flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={handleFocusPocket}
-              disabled={(!pdbText && !isUsingLocalAf3Cif) || (isLoading && !isUsingLocalAf3Cif)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded border border-slate-200 bg-white text-[#091D40] hover:bg-slate-50 disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <Crosshair className="w-3.5 h-3.5 text-[#FF5F07]" />
-              <span>Focus Pocket</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleTogglePocketSurface}
-              disabled={(!pdbText && !isUsingLocalAf3Cif) || (isLoading && !isUsingLocalAf3Cif)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded border transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-40 ${
-                showPocketSurface
-                  ? 'border-[#091D40] bg-[#091D40] text-white'
-                  : 'border-slate-200 bg-white text-[#091D40] hover:bg-slate-50'
-              }`}
-            >
-              <Layers className="w-3.5 h-3.5" />
-              <span>Toggle Pocket Surface</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleResetView}
-              disabled={(!pdbText && !isUsingLocalAf3Cif) || (isLoading && !isUsingLocalAf3Cif)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded border border-slate-200 bg-white text-[#091D40] hover:bg-slate-50 disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <Maximize2 className="w-3.5 h-3.5 text-slate-500" />
-              <span>Reset View</span>
-            </button>
-          </div>
-        </div>
-
         {/* Interactive WebGL Viewport (hidden during print) */}
-        <div className="no-print relative w-full h-[420px] bg-[#F8FAFC]">
+        <div className="no-print relative w-full h-[420px] sm:h-[490px] bg-[#F8FAFC]">
           <div
             ref={containerRef}
             className="w-full h-full cursor-grab active:cursor-grabbing"
@@ -775,22 +999,22 @@ export const ProteinViewer = React.forwardRef<ProteinViewerHandle, ProteinViewer
 
           {((isLoading && !isUsingLocalAf3Cif) || (isLoadingCif && !isUsingLocalAf3Cif)) && (
             <div className="absolute inset-0 bg-white/85 backdrop-blur-[1px] flex flex-col items-center justify-center gap-2.5 z-10">
-              <Loader2 className="w-6 h-6 text-[#FF5F07] animate-spin" />
-              <div className="text-xs font-medium text-[#091D40]">
+              <Loader2 className="w-6 h-6 text-indigo-600 animate-spin" />
+              <div className="text-sm font-semibold text-slate-800">
                 {isLoadingCif
-                  ? `Auto-loading /structures/${activeAf3StateKey}.cif...`
-                  : 'Fetching AlphaFold coordinates & computing pocket geometry...'}
+                  ? `Loading ${activeAf3StateKey}.cif...`
+                  : 'Loading AlphaFold coordinates...'}
               </div>
             </div>
           )}
 
           {!isLoading && !isLoadingCif && !isUsingLocalAf3Cif && (error || scriptError) && (
             <div className="absolute inset-0 bg-slate-50 flex flex-col items-center justify-center p-6 text-center z-10">
-              <div className="max-w-md border border-rose-200 bg-white rounded-md p-4">
-                <div className="text-xs font-semibold text-rose-700">
+              <div className="max-w-md border border-rose-200 bg-white rounded-xl p-5 shadow-xs">
+                <div className="text-sm font-bold text-rose-700">
                   Structure Load Unavailable
                 </div>
-                <p className="mt-1 text-xs text-slate-600 leading-relaxed">
+                <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">
                   {error || scriptError}
                 </p>
               </div>
@@ -800,14 +1024,14 @@ export const ProteinViewer = React.forwardRef<ProteinViewerHandle, ProteinViewer
           {!isLoading && !isLoadingCif && !error && !pdbText && !isUsingLocalAf3Cif && (
             <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center text-slate-400">
               <Eye className="w-6 h-6 mb-2 text-slate-300" />
-              <p className="text-xs">
-                Select a target preset or run Live Target Lookup to render the 3D protein model.
+              <p className="text-sm">
+                Select a demo case or run Live Target to render the 3D structure.
               </p>
             </div>
           )}
         </div>
 
-        {/* Print-Only PNG Snapshot injected inside the 3D Card */}
+        {/* Print-Only PNG Snapshot */}
         <div className="hidden print-only w-full bg-[#F8FAFC] p-3">
           {printSnapshot ? (
             <img
@@ -817,45 +1041,64 @@ export const ProteinViewer = React.forwardRef<ProteinViewerHandle, ProteinViewer
             />
           ) : (
             <div className="py-8 text-center text-xs text-slate-500">
-              3D viewer snapshot was not available at print time.
+              3D viewer snapshot unavailable.
             </div>
           )}
         </div>
 
-        {/* pLDDT & Pocket Legend */}
-        <div className="px-5 py-2.5 border-t border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3 text-[11px] text-slate-600">
-          <div className="flex flex-wrap items-center gap-4">
-            <span className="font-medium text-[#091D40]">pLDDT:</span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-xs bg-[#0053D6] inline-block" />
-              <span className="tabular-nums">&gt;90</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-xs bg-[#65CBF3] inline-block" />
-              <span className="tabular-nums">70–90</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-xs bg-[#FFDB13] inline-block" />
-              <span className="tabular-nums">50–70</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-xs bg-[#FF7D45] inline-block" />
-              <span className="tabular-nums">&lt;50</span>
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center gap-4 font-medium text-[#091D40]">
+        {/* Crisp Scientific Legend Footer */}
+        <div className="px-5 py-3 border-t border-slate-200 bg-slate-50/80 flex flex-wrap items-center justify-between gap-3 text-[13px] text-slate-600">
+          {effectiveColorMode === 'alphamissense' ? (
+            <div className="flex flex-wrap items-center gap-4">
+              <span className="font-bold text-violet-900">AlphaMissense:</span>
+              <span className="inline-flex items-center gap-1.5 font-mono font-medium tabular-nums">
+                <span className="w-2.5 h-2.5 rounded-xs bg-[#2563EB] inline-block" />
+                &lt;0.340 Benign
+              </span>
+              <span className="inline-flex items-center gap-1.5 font-mono font-medium tabular-nums">
+                <span className="w-2.5 h-2.5 rounded-xs bg-[#F59E0B] inline-block" />
+                0.340–0.564
+              </span>
+              <span className="inline-flex items-center gap-1.5 font-mono font-medium tabular-nums">
+                <span className="w-2.5 h-2.5 rounded-xs bg-[#DC2626] inline-block" />
+                &gt;0.564 Pathogenic
+              </span>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center gap-4">
+              <span className="font-bold text-slate-800">pLDDT:</span>
+              <span className="inline-flex items-center gap-1.5 font-mono font-medium tabular-nums">
+                <span className="w-2.5 h-2.5 rounded-xs bg-[#0053D6] inline-block" />
+                &gt;90
+              </span>
+              <span className="inline-flex items-center gap-1.5 font-mono font-medium tabular-nums">
+                <span className="w-2.5 h-2.5 rounded-xs bg-[#65CBF3] inline-block" />
+                70–90
+              </span>
+              <span className="inline-flex items-center gap-1.5 font-mono font-medium tabular-nums">
+                <span className="w-2.5 h-2.5 rounded-xs bg-[#FFDB13] inline-block" />
+                50–70
+              </span>
+              <span className="inline-flex items-center gap-1.5 font-mono font-medium tabular-nums">
+                <span className="w-2.5 h-2.5 rounded-xs bg-[#FF7D45] inline-block" />
+                &lt;50
+              </span>
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-4 font-semibold text-slate-800">
             <span className="inline-flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-xs bg-[#3B82F6] inline-block" />
-              <span>ATP/Drug Pocket</span>
+              <span>ATP Pocket</span>
             </span>
-            <span className="inline-flex items-center gap-1.5">
+            <span className="inline-flex items-center gap-1.5 font-mono">
               <span className="w-2.5 h-2.5 rounded-xs bg-[#FF5F07] inline-block" />
-              <span>{isUsingLocalAf3Cif ? 'T790/M790 (Local 95)' : `Gatekeeper (${mutationRaw})`}</span>
+              <span>{isUsingLocalAf3Cif ? 'Res 790' : mutationRaw}</span>
             </span>
             {isUsingLocalAf3Cif && hasBoundLigand && (
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-2.5 h-2.5 rounded-xs bg-[#10B981] inline-block" />
-                <span>Erlotinib (AQ4)</span>
+                <span>{failingDrug || 'AQ4'}</span>
               </span>
             )}
           </div>

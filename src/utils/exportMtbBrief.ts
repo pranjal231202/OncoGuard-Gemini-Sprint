@@ -6,9 +6,15 @@ import {
   Af3StateKey,
   Af3StateMetrics,
   AlphaFoldMetadata,
+  AlphaMissenseVariantSummary,
   BiophysicsMetrics,
+  ClinicalBriefResult,
   ClinicalTrialStudy,
 } from '../types/oncoguard';
+import {
+  ALPHAMISSENSE_TAKEAWAY,
+  getAlphaMissenseHexColor,
+} from './alphaMissense';
 import { AMINO_ACIDS } from './biophysics';
 
 const CODE3_TO_INFO = Object.values(AMINO_ACIDS).reduce(
@@ -46,6 +52,73 @@ function formatPhases(phases: string[]): string {
     .join(' / ');
 }
 
+function isSafeHttpUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+function isSafeImageDataUri(raw: string | null | undefined): raw is string {
+  if (!raw || typeof raw !== 'string') return false;
+  return /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(raw.trim());
+}
+
+function sanitizeHexColor(hex: string): string {
+  return /^#[0-9A-Fa-f]{6}$/.test(hex) ? hex : '#64748B';
+}
+
+function buildSafeClinicalTrialUrl(nctId: string): string | null {
+  const clean = nctId.trim();
+  if (!clean) return null;
+  const candidate = `https://clinicaltrials.gov/study/${encodeURIComponent(clean)}`;
+  return isSafeHttpUrl(candidate) ? candidate : null;
+}
+
+function formatInlineMarkdownHtml(raw: string): string {
+  const escaped = escapeHtml(raw);
+  return escaped
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>');
+}
+
+function formatBriefSectionHtml(content: string): string {
+  const lines = content
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0);
+
+  const htmlParts: string[] = [];
+  let inList = false;
+
+  for (const line of lines) {
+    const bulletMatch = line.match(/^[-*•]\s+(.*)$/);
+    if (bulletMatch) {
+      if (!inList) {
+        htmlParts.push('<ul class="brief-list">');
+        inList = true;
+      }
+      htmlParts.push(`<li>${formatInlineMarkdownHtml(bulletMatch[1].trim())}</li>`);
+    } else {
+      if (inList) {
+        htmlParts.push('</ul>');
+        inList = false;
+      }
+      htmlParts.push(
+        `<p class="brief-para">${formatInlineMarkdownHtml(line.replace(/^#{1,4}\s+/, ''))}</p>`
+      );
+    }
+  }
+
+  if (inList) {
+    htmlParts.push('</ul>');
+  }
+
+  return htmlParts.join('');
+}
+
 export interface ExportMtbBriefParams {
   geneSymbol: string;
   uniprotId: string;
@@ -58,7 +131,9 @@ export interface ExportMtbBriefParams {
   activeAf3State: Af3StateMetrics | null;
   hasPrecomputedAf3: boolean;
   biophysics: BiophysicsMetrics | null;
+  alphaMissenseSummary?: AlphaMissenseVariantSummary | null;
   trials: ClinicalTrialStudy[];
+  clinicalBrief: ClinicalBriefResult | null;
   isUsingLocalAf3Cif: boolean;
 }
 
@@ -74,7 +149,9 @@ export function buildMtbBriefHtml(params: ExportMtbBriefParams): string {
     activeAf3StateKey,
     activeAf3State,
     biophysics,
+    alphaMissenseSummary = null,
     trials,
+    clinicalBrief,
     isUsingLocalAf3Cif,
   } = params;
 
@@ -89,9 +166,13 @@ export function buildMtbBriefHtml(params: ExportMtbBriefParams): string {
   const isLowIptm = effectiveIptm !== null && effectiveIptm < 0.6;
   const isLowConfidence = isLowPlddt || isLowIptm;
 
-  const snapshotHtml = snapshotDataUri
+  const safeSnapshotUri = isSafeImageDataUri(snapshotDataUri)
+    ? snapshotDataUri.trim()
+    : null;
+
+  const snapshotHtml = safeSnapshotUri
     ? `<div class="snapshot-wrap">
-         <img src="${snapshotDataUri}" alt="3Dmol Structural Snapshot of ${escapeHtml(geneSymbol)} ${escapeHtml(mutationRaw)}" class="snapshot-img" />
+         <img src="${escapeHtml(safeSnapshotUri)}" alt="3Dmol Structural Snapshot of ${escapeHtml(geneSymbol)} ${escapeHtml(mutationRaw)}" class="snapshot-img" />
          <div class="snapshot-caption">
            ${
              isUsingLocalAf3Cif && activeAf3State
@@ -107,25 +188,25 @@ export function buildMtbBriefHtml(params: ExportMtbBriefParams): string {
       ? `<div class="alert alert-danger">
            <strong>Steric Clash Detected (&lt; 2.2 Å)</strong> — Closest heavy-atom distance between
            <code>Res 790 (${escapeHtml(activeAf3State?.variant)})</code> and
-           ${escapeHtml(activeAf3State?.ligand)} is <strong>${drugDistance.toFixed(2)} Å</strong>
+           ${escapeHtml(activeAf3State?.ligand)} is <strong>${escapeHtml(drugDistance.toFixed(2))} Å</strong>
            (severe van der Waals overlap vs. 3.44 Å in WT+AQ4).
          </div>`
       : '';
 
   const qcConfidenceHtml = `
     <div class="alert ${isLowConfidence ? 'alert-warn' : 'alert-ok'}">
-      <strong>${
+      <strong>${escapeHtml(
         isLowPlddt
           ? 'Low-Confidence Region (pLDDT < 50) — pocket geometry may be unreliable.'
           : isLowIptm
             ? 'Low Interface Confidence (ipTM < 0.60) — complex geometry may be unreliable.'
             : 'High/Medium Confidence'
-      }</strong>
+      )}</strong>
       · Residue <code>${escapeHtml(
         activeAf3State ? `790 (${activeAf3State.shortLabel})` : mutationRaw
       )}</code>
-      pLDDT: <strong>${effectivePlddt !== null ? effectivePlddt.toFixed(2) : '—'}</strong>
-      ${effectiveIptm !== null ? ` · AF3 ipTM: <strong>${effectiveIptm.toFixed(2)}</strong>` : ''}
+      pLDDT: <strong>${escapeHtml(effectivePlddt !== null ? effectivePlddt.toFixed(2) : '—')}</strong>
+      ${effectiveIptm !== null ? ` · AF3 ipTM: <strong>${escapeHtml(effectiveIptm.toFixed(2))}</strong>` : ''}
     </div>
   `;
 
@@ -210,26 +291,81 @@ export function buildMtbBriefHtml(params: ExportMtbBriefParams): string {
     ? `<div class="grid-4" style="margin-bottom: 16px;">
          <div class="metric-box">
            <div class="metric-label">BLOSUM62 Substitution</div>
-           <div class="metric-value">${formatSigned(biophysics.blosum62, 0)}</div>
+           <div class="metric-value">${escapeHtml(formatSigned(biophysics.blosum62, 0))}</div>
            <div class="metric-sub">${escapeHtml(biophysics.blosumInterpretation)}</div>
          </div>
          <div class="metric-box">
            <div class="metric-label">Net Charge Change (pH 7.4)</div>
-           <div class="metric-value">${formatSigned(biophysics.chargeDelta, 1)}</div>
-           <div class="metric-sub">${biophysics.wtCharge} → ${biophysics.mutCharge} (${escapeHtml(biophysics.chargeSummary)})</div>
+           <div class="metric-value">${escapeHtml(formatSigned(biophysics.chargeDelta, 1))}</div>
+           <div class="metric-sub">${escapeHtml(biophysics.wtCharge)} → ${escapeHtml(biophysics.mutCharge)} (${escapeHtml(biophysics.chargeSummary)})</div>
          </div>
          <div class="metric-box">
            <div class="metric-label">Hydrophobicity Shift (KD)</div>
-           <div class="metric-value">${formatSigned(biophysics.hydrophobicityDelta, 2)}</div>
-           <div class="metric-sub">${biophysics.wtHydrophobicity} → ${biophysics.mutHydrophobicity} · ${escapeHtml(biophysics.hydrophobicitySummary)}</div>
+           <div class="metric-value">${escapeHtml(formatSigned(biophysics.hydrophobicityDelta, 2))}</div>
+           <div class="metric-sub">${escapeHtml(biophysics.wtHydrophobicity)} → ${escapeHtml(biophysics.mutHydrophobicity)} · ${escapeHtml(biophysics.hydrophobicitySummary)}</div>
          </div>
          <div class="metric-box">
            <div class="metric-label">Side-Chain Volume Delta</div>
-           <div class="metric-value">${formatSigned(biophysics.volumeDelta, 1)} Å³</div>
-           <div class="metric-sub">${biophysics.wtVolume} → ${biophysics.mutVolume} Å³ · ${escapeHtml(biophysics.volumeSummary)}</div>
+           <div class="metric-value">${escapeHtml(formatSigned(biophysics.volumeDelta, 1))} Å³</div>
+           <div class="metric-sub">${escapeHtml(biophysics.wtVolume)} → ${escapeHtml(biophysics.mutVolume)} Å³ · ${escapeHtml(biophysics.volumeSummary)}</div>
          </div>
        </div>`
     : '';
+
+  const alphaMissenseHtml =
+    alphaMissenseSummary &&
+    (alphaMissenseSummary.score !== null ||
+      alphaMissenseSummary.positionMeanScore !== null)
+      ? (() => {
+          const badgeClass =
+            alphaMissenseSummary.classification === 'likely_pathogenic'
+              ? 'badge-danger'
+              : alphaMissenseSummary.classification === 'ambiguous'
+                ? 'badge-amber'
+                : 'badge-blue';
+          const stripMarkup =
+            alphaMissenseSummary.positionSubstitutions.length > 0
+              ? `<div class="am-strip">
+                   ${alphaMissenseSummary.positionSubstitutions
+                     .map((sub) => {
+                       const bg = sanitizeHexColor(getAlphaMissenseHexColor(sub.score));
+                       const isMut = sub.mut === alphaMissenseSummary.mut;
+                       return `<div class="am-cell ${isMut ? 'am-cell-active' : ''}" style="background:${bg};">
+                         <div class="am-aa">${escapeHtml(sub.mut)}</div>
+                         <div class="am-sc">${escapeHtml(sub.score.toFixed(2))}</div>
+                       </div>`;
+                     })
+                     .join('')}
+                 </div>`
+              : '';
+          return `<div class="am-card">
+            <div class="am-header">
+              <strong>AlphaMissense Pathogenicity (Google DeepMind · AlphaFold DB)</strong>
+              <span class="mono-muted">${escapeHtml(alphaMissenseSummary.uniprotId)} · Pos ${escapeHtml(alphaMissenseSummary.pos)} (${escapeHtml(alphaMissenseSummary.variant)})</span>
+            </div>
+            <div class="am-metrics">
+              <div class="metric-box">
+                <div class="metric-label">Variant Score (${escapeHtml(alphaMissenseSummary.variant)})</div>
+                <div class="metric-value">
+                  ${escapeHtml(alphaMissenseSummary.score !== null ? alphaMissenseSummary.score.toFixed(3) : '—')}
+                  ${
+                    alphaMissenseSummary.classificationLabel
+                      ? `<span class="badge ${badgeClass}" style="margin-left:8px;vertical-align:middle;">${escapeHtml(alphaMissenseSummary.classificationLabel)}</span>`
+                      : ''
+                  }
+                </div>
+              </div>
+              <div class="metric-box">
+                <div class="metric-label">Mean Residue Sensitivity (Pos ${escapeHtml(alphaMissenseSummary.pos)} · ${escapeHtml(alphaMissenseSummary.positionSubstitutions.length)} substitutions)</div>
+                <div class="metric-value">${escapeHtml(alphaMissenseSummary.positionMeanScore !== null ? alphaMissenseSummary.positionMeanScore.toFixed(3) : '—')}</div>
+                <div class="metric-sub">${escapeHtml(alphaMissenseSummary.likelyPathogenicCount)} Likely Pathogenic · ${escapeHtml(alphaMissenseSummary.ambiguousCount)} Ambiguous · ${escapeHtml(alphaMissenseSummary.likelyBenignCount)} Likely Benign</div>
+              </div>
+            </div>
+            ${stripMarkup}
+            <div class="am-takeaway">${escapeHtml(ALPHAMISSENSE_TAKEAWAY)}</div>
+          </div>`;
+        })()
+      : '';
 
   const neighborTableHtml = activeAf3State
     ? `<table>
@@ -248,10 +384,10 @@ export function buildMtbBriefHtml(params: ExportMtbBriefParams): string {
                const info = CODE3_TO_INFO[n.residue];
                return `<tr class="${n.isNewMutantContact ? 'row-orange' : ''}">
                  <td class="mono"><strong>${escapeHtml(n.residue)} (${escapeHtml(info?.code1 || '?')})</strong></td>
-                 <td class="mono">${n.uniprot_pos}</td>
+                 <td class="mono">${escapeHtml(n.uniprot_pos)}</td>
                  <td>${escapeHtml(info?.propertyClass || 'Residue')}</td>
                  <td>${n.isNewMutantContact ? '<span class="badge badge-orange">New Mutant Contact</span>' : '<span class="muted">Canonical shell</span>'}</td>
-                 <td class="mono" style="text-align:right;"><strong>${n.min_dist_A.toFixed(2)} Å</strong></td>
+                 <td class="mono" style="text-align:right;"><strong>${escapeHtml(n.min_dist_A.toFixed(2))} Å</strong></td>
                </tr>`;
              })
              .join('')}
@@ -274,11 +410,11 @@ export function buildMtbBriefHtml(params: ExportMtbBriefParams): string {
                .map(
                  (n) => `<tr>
                    <td class="mono"><strong>${escapeHtml(n.resName)} (${escapeHtml(n.resCode1)})</strong></td>
-                   <td class="mono">${n.resSeq}</td>
+                   <td class="mono">${escapeHtml(n.resSeq)}</td>
                    <td class="mono">${escapeHtml(n.chainId)}</td>
                    <td class="mono">${escapeHtml(n.closestAtomTarget)} ↔ ${escapeHtml(n.closestAtomNeighbor)}</td>
                    <td>${escapeHtml(n.propertyClass)}</td>
-                   <td class="mono" style="text-align:right;"><strong>${n.minDistance.toFixed(2)} Å</strong></td>
+                   <td class="mono" style="text-align:right;"><strong>${escapeHtml(n.minDistance.toFixed(2))} Å</strong></td>
                  </tr>`
                )
                .join('')}
@@ -299,18 +435,108 @@ export function buildMtbBriefHtml(params: ExportMtbBriefParams): string {
            </thead>
            <tbody>
              ${trials
-               .map(
-                 (t) => `<tr>
-                   <td class="mono"><a href="https://clinicaltrials.gov/study/${encodeURIComponent(t.nctId)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t.nctId)}</a></td>
+               .map((t) => {
+                 const safeUrl = buildSafeClinicalTrialUrl(t.nctId);
+                 const nctMarkup = safeUrl
+                   ? `<a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t.nctId)}</a>`
+                   : escapeHtml(t.nctId);
+                 return `<tr>
+                   <td class="mono">${nctMarkup}</td>
                    <td>${escapeHtml(t.briefTitle)}</td>
                    <td class="mono">${escapeHtml(formatPhases(t.phases))}</td>
                    <td class="mono text-ok">${escapeHtml(t.overallStatus)}</td>
-                 </tr>`
-               )
+                 </tr>`;
+               })
                .join('')}
            </tbody>
          </table>`
       : `<div class="empty-box">No currently recruiting trials returned for ${escapeHtml(geneSymbol)} ${escapeHtml(mutationRaw)}.</div>`;
+
+  const clinicalBriefHtml = clinicalBrief
+    ? (() => {
+        const audienceLabel =
+          clinicalBrief.audience === 'structural_biologist'
+            ? 'Structural Biologist'
+            : 'Clinical Oncologist';
+        const safeCitations = clinicalBrief.citations.filter((c) =>
+          isSafeHttpUrl(c.url)
+        );
+        const safeSuggestions = clinicalBrief.searchSuggestions.filter((s) =>
+          isSafeHttpUrl(s.url)
+        );
+
+        const sectionsMarkup = clinicalBrief.sections
+          .map(
+            (section) => `<div class="brief-card">
+              <h3>${escapeHtml(section.title)}</h3>
+              <div class="brief-content">${formatBriefSectionHtml(section.content)}</div>
+            </div>`
+          )
+          .join('');
+
+        const citationsMarkup =
+          safeCitations.length > 0
+            ? `<div class="citations-wrap">
+                 <div class="citations-heading">Verified Literature &amp; Web Sources (Google Search Grounding)</div>
+                 <div class="citation-pills">
+                   ${safeCitations
+                     .map((c) => {
+                       const showDomain =
+                         c.domain && c.title.toLowerCase() !== c.domain.toLowerCase();
+                       return `<a class="citation-pill" href="${escapeHtml(
+                         c.url
+                       )}" target="_blank" rel="noopener noreferrer">${escapeHtml(
+                         c.title
+                       )}${
+                         showDomain
+                           ? ` <span class="citation-domain">(${escapeHtml(c.domain)})</span>`
+                           : ''
+                       }</a>`;
+                     })
+                     .join('')}
+                 </div>
+               </div>`
+            : '';
+
+        const suggestionsMarkup =
+          safeSuggestions.length > 0
+            ? `<div class="suggestions-wrap">
+                 <div class="suggestions-heading">Google Search Suggestions</div>
+                 <div class="citation-pills">
+                   ${safeSuggestions
+                     .map(
+                       (s) =>
+                         `<a class="suggestion-pill" href="${escapeHtml(
+                           s.url
+                         )}" target="_blank" rel="noopener noreferrer">${escapeHtml(
+                           s.label
+                         )}</a>`
+                     )
+                     .join('')}
+                 </div>
+               </div>`
+            : '';
+
+        return `<section class="card brief-section">
+          <div class="card-header">
+            <h2>Molecular Tumor Board (MTB) Clinical Brief</h2>
+            <span class="mono-muted">Audience: ${escapeHtml(
+              audienceLabel
+            )} · Google Search Grounding</span>
+          </div>
+          <div class="card-body">
+            <div class="brief-grid">
+              ${sectionsMarkup}
+            </div>
+            ${citationsMarkup}
+            ${suggestionsMarkup}
+            <div class="brief-disclaimer">
+              ${escapeHtml(clinicalBrief.disclaimer)}
+            </div>
+          </div>
+        </section>`;
+      })()
+    : '';
 
   return `<!doctype html>
 <html lang="en">
@@ -420,7 +646,18 @@ export function buildMtbBriefHtml(params: ExportMtbBriefParams): string {
     .metric-sub { font-size: 11px; color: #475569; margin-top: 3px; }
     .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 700; color: #fff; }
     .badge-danger { background: #e11d48; }
+    .badge-amber { background: #d97706; }
+    .badge-blue { background: #0284c7; }
     .badge-orange { background: #ff5f07; }
+    .am-card { margin-bottom: 16px; border: 1px solid #e2e8f0; border-radius: 6px; padding: 12px; background: #f8fafc; break-inside: avoid; page-break-inside: avoid; }
+    .am-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 11px; color: #091d40; }
+    .am-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 10px; }
+    .am-strip { display: grid; grid-template-columns: repeat(19, minmax(0, 1fr)); gap: 3px; margin-bottom: 8px; }
+    .am-cell { border-radius: 4px; padding: 4px 2px; text-align: center; color: #ffffff; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .am-cell-active { outline: 2px solid #091d40; outline-offset: 1px; font-weight: 700; }
+    .am-aa { font-size: 10px; line-height: 1.1; }
+    .am-sc { font-size: 8px; opacity: 0.92; margin-top: 2px; }
+    .am-takeaway { font-size: 10px; color: #475569; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 4px; padding: 6px 9px; }
     .tag-active { display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 4px; background: #ff5f07; color: #fff; font-size: 10px; font-weight: 700; }
     table { width: 100%; border-collapse: collapse; font-size: 11px; }
     th, td { padding: 7px 9px; border-bottom: 1px solid #e2e8f0; text-align: left; vertical-align: top; }
@@ -431,11 +668,29 @@ export function buildMtbBriefHtml(params: ExportMtbBriefParams): string {
     .text-ok { color: #047857; font-weight: 600; }
     a { color: #ff5f07; text-decoration: none; font-weight: 600; }
     .empty-box { padding: 12px; border: 1px solid #e2e8f0; border-radius: 6px; background: #f8fafc; color: #64748b; }
+    .brief-section { break-inside: auto; page-break-inside: auto; }
+    .brief-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .brief-card { border: 1px solid #e2e8f0; border-radius: 6px; padding: 12px; background: #ffffff; break-inside: avoid; page-break-inside: avoid; }
+    .brief-card h3 { margin: 0 0 8px 0; padding-bottom: 6px; border-bottom: 1px solid #f1f5f9; font-size: 12px; font-weight: 700; color: #091d40; }
+    .brief-content { font-size: 11px; color: #334155; line-height: 1.55; }
+    .brief-list { margin: 0 0 6px 0; padding-left: 16px; }
+    .brief-list li { margin-bottom: 5px; }
+    .brief-para { margin: 0 0 6px 0; }
+    .citations-wrap { margin-top: 14px; padding-top: 12px; border-top: 1px solid #e2e8f0; break-inside: avoid; }
+    .citations-heading { font-size: 11px; font-weight: 700; color: #091d40; margin-bottom: 8px; }
+    .suggestions-wrap { margin-top: 10px; padding-top: 10px; border-top: 1px solid #f1f5f9; break-inside: avoid; }
+    .suggestions-heading { font-size: 10px; font-weight: 600; color: #64748b; margin-bottom: 6px; }
+    .citation-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+    .citation-pill { display: inline-block; padding: 3px 10px; border-radius: 999px; border: 1px solid #cbd5e1; background: #f8fafc; color: #091d40; font-size: 10px; font-weight: 600; text-decoration: none; }
+    .citation-domain { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-weight: 400; color: #64748b; }
+    .suggestion-pill { display: inline-block; padding: 3px 9px; border-radius: 999px; border: 1px solid #e2e8f0; background: #ffffff; color: #334155; font-size: 10px; font-weight: 500; text-decoration: none; }
+    .brief-disclaimer { margin-top: 12px; padding: 9px 12px; border: 1px solid #e2e8f0; border-radius: 6px; background: #f8fafc; font-size: 10px; color: #475569; line-height: 1.45; break-inside: avoid; }
     .footer { margin-top: 18px; padding-top: 10px; border-top: 1px solid #e2e8f0; font-size: 11px; color: #64748b; display: flex; justify-content: space-between; gap: 12px; }
-    @media (max-width: 780px) { .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 780px) { .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .brief-grid { grid-template-columns: 1fr; } }
     @media print {
       body { padding: 0; }
       .no-print { display: none !important; }
+      .brief-grid { grid-template-columns: 1fr; }
       @page { size: A4 portrait; margin: 12mm; }
     }
   </style>
@@ -483,6 +738,7 @@ export function buildMtbBriefHtml(params: ExportMtbBriefParams): string {
       </div>
       <div class="card-body">
         ${biophysicsDeltasHtml}
+        ${alphaMissenseHtml}
         ${neighborTableHtml}
       </div>
     </section>
@@ -496,6 +752,8 @@ export function buildMtbBriefHtml(params: ExportMtbBriefParams): string {
         ${trialsHtml}
       </div>
     </section>
+
+    ${clinicalBriefHtml}
 
     <footer class="footer">
       <span>Static AlphaFold 3 snapshots capture steric clash and pocket surface remodeling, not full conformational dynamics or binding free energy (ΔG).</span>
