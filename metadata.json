@@ -1,0 +1,6 @@
+{
+  "name": "OncoGuard",
+  "description": "Zero-GPU 3D structural decision-support workbench for oncology drug resistance downstream of 2D NGS sequencing reports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
