@@ -49,26 +49,26 @@ export const NgsImportModal: React.FC<NgsImportModalProps> = ({
       role="dialog"
       aria-modal="true"
       aria-labelledby="ngs-import-modal-title"
-      className="no-print fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs"
+      className="no-print fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-[1px]"
       onClick={(e) => {
         if (e.target === e.currentTarget && !isParsingNgs) onClose();
       }}
     >
-      <div className="w-full max-w-2xl bg-white border border-slate-200 rounded-2xl shadow-2xl shadow-slate-950/20 overflow-hidden">
-        {/* Navy-to-Teal Header */}
-        <div className="bg-gradient-to-r from-[#0F172A] via-[#1E3A5F] to-[#0F766E] text-white px-6 py-4 flex items-start justify-between gap-4">
+      <div className="w-full max-w-2xl bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden">
+        {/* Solid Deep Navy Header */}
+        <div className="bg-[#091D40] text-white px-6 py-4 flex items-start justify-between gap-4">
           <div className="flex items-start gap-3">
-            <span className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-sky-400/20 border border-sky-300/40 shrink-0 mt-0.5">
-              <FileText className="w-4.5 h-4.5 text-sky-200" />
+            <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-white/10 border border-white/15 shrink-0 mt-0.5">
+              <FileText className="w-4 h-4 text-white" />
             </span>
             <div>
               <h2
                 id="ngs-import-modal-title"
-                className="text-[17px] font-bold text-white tracking-tight"
+                className="text-[16px] font-semibold text-white"
               >
                 Import 2D NGS Report Text
               </h2>
-              <p className="mt-0.5 text-sm text-slate-200">
+              <p className="mt-0.5 text-xs text-slate-300">
                 Extract gene, variant, and failing therapy to launch a 3D audit.
               </p>
             </div>
@@ -87,17 +87,17 @@ export const NgsImportModal: React.FC<NgsImportModalProps> = ({
         {/* Body */}
         <div className="p-6 space-y-5">
           <div className="space-y-2">
-            <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
-              One-Click Sample Clinical Reports
+            <div className="text-xs font-semibold uppercase tracking-wider text-[#475569]">
+              Sample De-Identified Clinical Reports
             </div>
-            <div className="grid grid-cols-1 gap-2.5">
+            <div className="grid grid-cols-1 gap-2">
               {SAMPLE_NGS_SNIPPETS.map((sample) => (
                 <button
                   key={sample.id}
                   type="button"
                   onClick={() => onNgsReportTextChange(sample.text)}
                   disabled={isParsingNgs}
-                  className="w-full text-left rounded-xl border border-sky-200 bg-sky-50/60 hover:border-teal-500 hover:bg-teal-50/70 px-4 py-2.5 text-sm font-semibold text-slate-900 transition-colors cursor-pointer disabled:opacity-50"
+                  className="w-full text-left rounded-lg border border-slate-200 bg-[#F8FAFC] hover:border-[#091D40] hover:bg-white px-3.5 py-2.5 text-sm font-medium text-[#0F172A] transition-colors cursor-pointer disabled:opacity-50"
                 >
                   {sample.label}
                 </button>
@@ -108,7 +108,7 @@ export const NgsImportModal: React.FC<NgsImportModalProps> = ({
           <div>
             <label
               htmlFor="ngs-modal-textarea"
-              className="block text-sm font-bold text-slate-800 mb-1.5"
+              className="block text-sm font-semibold text-[#0F172A] mb-1.5"
             >
               De-identified NGS snippet
             </label>
@@ -118,9 +118,9 @@ export const NgsImportModal: React.FC<NgsImportModalProps> = ({
               value={ngsReportText}
               onChange={(e) => onNgsReportTextChange(e.target.value)}
               placeholder="Paste de-identified genomic findings (gene, mutation, failing drug, tumor type)..."
-              className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-[15px] text-slate-900 leading-relaxed placeholder:text-slate-400 focus:border-indigo-600 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 resize-y"
+              className="w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-[15px] text-[#0F172A] leading-relaxed placeholder:text-slate-400 focus:border-[#091D40] focus:outline-none focus:ring-2 focus:ring-[#091D40]/15 resize-y"
             />
-            <p className="mt-1.5 text-xs text-slate-500">
+            <p className="mt-1.5 text-xs text-[#64748B]">
               De-identified genomic text only — never paste patient names, dates of birth, or MRNs.
             </p>
           </div>
@@ -128,7 +128,7 @@ export const NgsImportModal: React.FC<NgsImportModalProps> = ({
           {ngsParseError && (
             <div
               role="alert"
-              className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-800"
+              className="rounded-lg border border-rose-200 bg-white px-4 py-3 text-sm font-medium text-[#DC2626]"
             >
               {ngsParseError}
             </div>
@@ -136,12 +136,12 @@ export const NgsImportModal: React.FC<NgsImportModalProps> = ({
         </div>
 
         {/* Footer Actions */}
-        <div className="px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-3">
+        <div className="px-6 py-3.5 bg-[#F8FAFC] border-t border-slate-200 flex items-center justify-end gap-2.5">
           <button
             type="button"
             onClick={onClose}
             disabled={isParsingNgs}
-            className="px-4 py-2 text-sm font-semibold text-slate-700 hover:text-slate-950 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 transition-colors cursor-pointer disabled:opacity-50"
+            className="px-4 py-2 text-xs font-semibold text-[#475569] hover:text-[#0F172A] rounded-lg border border-slate-300 bg-white hover:bg-slate-50 transition-colors cursor-pointer disabled:opacity-50"
           >
             Cancel
           </button>
@@ -149,17 +149,17 @@ export const NgsImportModal: React.FC<NgsImportModalProps> = ({
             type="button"
             onClick={onParseNgsReport}
             disabled={isParsingNgs || !ngsReportText.trim()}
-            className="inline-flex items-center gap-2 px-5 py-2 text-sm font-bold text-white bg-gradient-to-r from-indigo-600 to-teal-600 hover:from-indigo-700 hover:to-teal-700 rounded-xl shadow-sm transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+            className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-[#091D40] hover:bg-[#102A5C] rounded-lg transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
           >
             {isParsingNgs ? (
               <>
-                <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
                 <span>Extracting &amp; Launching...</span>
               </>
             ) : (
               <>
                 <span>Extract &amp; Launch 3D Audit</span>
-                <ArrowRight className="w-4 h-4 shrink-0" />
+                <ArrowRight className="w-3.5 h-3.5 shrink-0" />
               </>
             )}
           </button>

@@ -354,6 +354,8 @@ export interface ThreeDmolViewer {
   ) => void;
   removeAllLabels: () => void;
   zoomTo: (selector?: Record<string, unknown>, animationDuration?: number) => void;
+  getView?: () => number[];
+  setView?: (view: number[]) => void;
   render: () => void;
   resize: () => void;
   spin: (enable: boolean | string) => void;

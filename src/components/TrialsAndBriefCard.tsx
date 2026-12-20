@@ -45,26 +45,7 @@ interface ClinicalBriefPanelProps {
   onGenerateBrief: () => void;
 }
 
-const BRIEF_CARD_STYLES = [
-  {
-    code: '01',
-    topBar: 'border-t-4 border-t-[#E11D48]',
-    badge: 'bg-rose-100 text-rose-800 border border-rose-200',
-    bullet: 'bg-[#E11D48]',
-  },
-  {
-    code: '02',
-    topBar: 'border-t-4 border-t-teal-600',
-    badge: 'bg-teal-100 text-teal-800 border border-teal-200',
-    bullet: 'bg-teal-600',
-  },
-  {
-    code: '03',
-    topBar: 'border-t-4 border-t-[#4F46E5]',
-    badge: 'bg-indigo-100 text-indigo-800 border border-indigo-200',
-    bullet: 'bg-[#4F46E5]',
-  },
-];
+const BRIEF_SECTION_CODES = ['01', '02', '03'] as const;
 
 function formatPhases(phases: string[]): string {
   if (!phases || phases.length === 0) return 'Not Applicable';
@@ -92,7 +73,7 @@ function renderInlineFormatting(text: string): React.ReactNode {
   return tokens.map((token, idx) => {
     if (token.startsWith('**') && token.endsWith('**') && token.length > 4) {
       return (
-        <strong key={idx} className="font-bold text-[#0F172A]">
+        <strong key={idx} className="font-semibold text-[#0F172A]">
           {token.slice(2, -2)}
         </strong>
       );
@@ -101,7 +82,7 @@ function renderInlineFormatting(text: string): React.ReactNode {
       return (
         <code
           key={idx}
-          className="font-mono text-[13px] bg-indigo-50 text-indigo-950 px-1.5 py-0.5 rounded"
+          className="font-mono text-[13px] bg-slate-100 text-[#091D40] px-1.5 py-0.5 rounded"
         >
           {token.slice(1, -1)}
         </code>
@@ -111,10 +92,7 @@ function renderInlineFormatting(text: string): React.ReactNode {
   });
 }
 
-function renderSectionMarkdown(
-  content: string,
-  bulletClass = 'bg-indigo-600'
-): React.ReactNode {
+function renderSectionMarkdown(content: string): React.ReactNode {
   const lines = content
     .split('\n')
     .map((l) => l.trim())
@@ -139,14 +117,14 @@ function renderSectionMarkdown(
   }
 
   return (
-    <div className="space-y-3 text-[15px] text-[#1E293B] leading-[1.6]">
+    <div className="space-y-3 text-[15px] text-[#334155] leading-[1.6]">
       {blocks.map((block, bIdx) =>
         block.type === 'bullets' ? (
           <ul key={bIdx} className="space-y-2.5">
             {block.items.map((item, iIdx) => (
               <li key={iIdx} className="flex items-start gap-2.5">
                 <span
-                  className={`mt-2 h-2 w-2 rounded-full shrink-0 ${bulletClass}`}
+                  className="mt-2.5 h-1.5 w-1.5 rounded-full bg-[#091D40] shrink-0"
                   aria-hidden="true"
                 />
                 <span>{renderInlineFormatting(item)}</span>
@@ -176,21 +154,21 @@ export const TrialsPanel: React.FC<TrialsPanelProps> = ({
   return (
     <section
       id="trials-section"
-      className="bg-white border border-slate-200/90 border-t-4 border-t-emerald-600 rounded-2xl shadow-md shadow-slate-900/5 overflow-hidden print-break-inside-avoid"
+      className="bg-white border border-slate-200 rounded-xl overflow-hidden print-break-inside-avoid"
     >
-      <div className="px-6 py-4 border-b border-emerald-100 bg-emerald-50/55 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <h2 className="text-[18px] font-bold text-slate-900">
+      <div className="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-baseline gap-2.5">
+          <h2 className="text-[16px] font-semibold text-[#0F172A]">
             Live Recruiting Trials
           </h2>
-          <span className="text-sm font-medium text-slate-600">
+          <span className="text-xs text-[#475569]">
             ClinicalTrials.gov matches for{' '}
-            <span className="font-mono font-bold text-teal-900">
+            <span className="font-mono font-semibold text-[#0F172A]">
               {geneSymbol} {mutationRaw}
             </span>
           </span>
         </div>
-        <span className="rounded-full bg-emerald-600 px-3.5 py-1 font-mono text-xs font-bold text-white tabular-nums">
+        <span className="rounded-md bg-teal-50 border border-teal-200 px-2.5 py-1 font-mono text-xs font-semibold text-[#0F766E] tabular-nums">
           {isLoadingTrials
             ? 'Querying...'
             : `${trials.length} ${trials.length === 1 ? 'Study' : 'Studies'}`}
@@ -198,33 +176,33 @@ export const TrialsPanel: React.FC<TrialsPanelProps> = ({
       </div>
 
       {isLoadingTrials ? (
-        <div className="px-6 py-10 flex items-center gap-3 text-[15px] text-slate-600">
-          <Loader2 className="w-5 h-5 text-emerald-600 animate-spin shrink-0" />
+        <div className="px-6 py-10 flex items-center gap-2.5 text-[15px] text-[#475569]">
+          <Loader2 className="w-4.5 h-4.5 text-[#091D40] animate-spin shrink-0" />
           <span>Fetching recruiting trials from ClinicalTrials.gov...</span>
         </div>
       ) : trialsError ? (
         <div className="p-6">
-          <div className="border border-rose-200 bg-rose-50 rounded-xl p-4 text-[15px] text-rose-800">
+          <div className="border border-rose-200 bg-white rounded-lg p-4 text-[15px] text-[#DC2626]">
             {trialsError}
           </div>
         </div>
       ) : trials.length === 0 ? (
-        <div className="px-6 py-10 text-[15px] text-slate-600">
+        <div className="px-6 py-10 text-[15px] text-[#475569]">
           No recruiting trials returned for{' '}
-          <span className="font-mono font-bold text-slate-900">
+          <span className="font-mono font-semibold text-[#0F172A]">
             {geneSymbol} {mutationRaw}
           </span>
           . Try broadening directly on ClinicalTrials.gov by gene symbol.
         </div>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-[15px]">
+          <table className="w-full text-left border-collapse text-[14px]">
             <thead>
-              <tr className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wider text-slate-500">
-                <th className="py-3.5 px-6 font-bold whitespace-nowrap">NCT ID</th>
-                <th className="py-3.5 px-4 font-bold">Study Title</th>
-                <th className="py-3.5 px-4 font-bold whitespace-nowrap">Phase</th>
-                <th className="py-3.5 px-6 font-bold whitespace-nowrap text-right">
+              <tr className="border-b border-slate-200 bg-[#F8FAFC] text-xs uppercase tracking-wider text-[#475569]">
+                <th className="py-3 px-6 font-semibold whitespace-nowrap">NCT ID</th>
+                <th className="py-3 px-4 font-semibold">Study Title</th>
+                <th className="py-3 px-4 font-semibold whitespace-nowrap">Phase</th>
+                <th className="py-3 px-6 font-semibold whitespace-nowrap text-right">
                   Status
                 </th>
               </tr>
@@ -239,33 +217,33 @@ export const TrialsPanel: React.FC<TrialsPanelProps> = ({
                 return (
                   <tr
                     key={study.nctId}
-                    className="hover:bg-emerald-50/35 transition-colors align-top"
+                    className="hover:bg-[#F8FAFC] transition-colors align-top"
                   >
-                    <td className="py-4 px-6 font-mono font-bold whitespace-nowrap">
+                    <td className="py-3.5 px-6 font-mono font-semibold whitespace-nowrap">
                       {hasSafeTrialUrl ? (
                         <a
                           href={trialUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 text-teal-700 hover:text-[#F97316] hover:underline transition-colors"
+                          className="inline-flex items-center gap-1.5 text-[#091D40] hover:text-[#FF5F07] hover:underline transition-colors"
                         >
                           <span>{study.nctId}</span>
                           <ExternalLink className="w-3.5 h-3.5 shrink-0 no-print" />
                         </a>
                       ) : (
-                        <span className="text-slate-700">{study.nctId}</span>
+                        <span className="text-[#0F172A]">{study.nctId}</span>
                       )}
                     </td>
-                    <td className="py-4 px-4 text-[#1E293B] leading-[1.55]">
+                    <td className="py-3.5 px-4 text-[#0F172A] leading-[1.55]">
                       {study.briefTitle}
                     </td>
-                    <td className="py-4 px-4 whitespace-nowrap">
-                      <span className="inline-flex items-center rounded-full bg-sky-50 border border-sky-200 px-3 py-0.5 font-mono text-xs font-bold text-sky-800">
+                    <td className="py-3.5 px-4 whitespace-nowrap">
+                      <span className="inline-flex items-center rounded-md bg-[#F8FAFC] border border-slate-200 px-2.5 py-0.5 font-mono text-xs font-medium text-[#475569]">
                         {formatPhases(study.phases)}
                       </span>
                     </td>
-                    <td className="py-4 px-6 whitespace-nowrap text-right">
-                      <span className="inline-flex items-center rounded-full bg-emerald-100 border border-emerald-300 px-3 py-0.5 font-mono text-xs font-bold text-emerald-800">
+                    <td className="py-3.5 px-6 whitespace-nowrap text-right">
+                      <span className="inline-flex items-center rounded-md bg-teal-50 border border-teal-200 px-2.5 py-0.5 font-mono text-xs font-semibold text-[#0F766E]">
                         {study.overallStatus}
                       </span>
                     </td>
@@ -309,39 +287,39 @@ export const ClinicalBriefPanel: React.FC<ClinicalBriefPanelProps> = ({
   return (
     <section
       id="clinical-brief-section"
-      className="bg-white border border-slate-200/90 rounded-2xl shadow-md shadow-slate-900/5 overflow-hidden"
+      className="bg-white border border-slate-200 rounded-xl overflow-hidden"
     >
-      {/* Bold Indigo-Teal Accent Header */}
-      <div className="print-ink-header bg-gradient-to-r from-[#0F172A] via-[#1E3A5F] to-[#0F766E] text-white px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+      {/* Clean Authoritative White Header */}
+      <div className="print-ink-header bg-white border-b border-slate-200 px-6 py-4 flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2.5">
-            <h2 className="text-[18px] font-bold text-white">
+            <h2 className="text-[16px] font-semibold text-[#0F172A]">
               Molecular Tumor Board Clinical Brief
             </h2>
-            <span className="rounded-full bg-white/15 border border-white/25 px-3 py-0.5 font-mono text-xs font-bold text-teal-100">
+            <span className="rounded-md bg-[#F8FAFC] border border-slate-200 px-2.5 py-0.5 font-mono text-xs font-semibold text-[#091D40]">
               {geneSymbol} {mutationRaw} · {failingDrug || 'Targeted therapy'}
             </span>
           </div>
-          <p className="mt-1 text-sm text-slate-200">
-            Grounded therapeutic synthesis combining verified 3D metrics and live Google Search.
+          <p className="mt-1 text-xs text-[#475569]">
+            Grounded therapeutic synthesis combining deterministic 3D metrics and live Google Search.
           </p>
         </div>
 
-        <div className="no-print flex flex-wrap items-center gap-3 shrink-0">
+        <div className="no-print flex flex-wrap items-center gap-2.5 shrink-0">
           {/* Audience Toggle */}
           <div
             role="group"
             aria-label="Brief target audience"
-            className="inline-flex items-center rounded-xl border border-white/20 bg-white/10 p-1 text-sm"
+            className="inline-flex items-center rounded-lg border border-slate-200 bg-[#F8FAFC] p-0.5 text-xs"
           >
             <button
               type="button"
               onClick={() => onBriefAudienceChange('oncologist')}
               disabled={isGeneratingBrief}
-              className={`px-3.5 py-1.5 rounded-lg font-bold transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap ${
+              className={`px-3 py-1.5 rounded-md font-semibold transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap ${
                 briefAudience === 'oncologist'
-                  ? 'bg-white text-[#0F172A] shadow-xs'
-                  : 'text-slate-100 hover:text-white'
+                  ? 'bg-[#091D40] text-white'
+                  : 'text-[#475569] hover:text-[#0F172A]'
               }`}
             >
               Clinical Oncologist
@@ -350,10 +328,10 @@ export const ClinicalBriefPanel: React.FC<ClinicalBriefPanelProps> = ({
               type="button"
               onClick={() => onBriefAudienceChange('structural_biologist')}
               disabled={isGeneratingBrief}
-              className={`px-3.5 py-1.5 rounded-lg font-bold transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap ${
+              className={`px-3 py-1.5 rounded-md font-semibold transition-colors cursor-pointer disabled:opacity-50 whitespace-nowrap ${
                 briefAudience === 'structural_biologist'
-                  ? 'bg-white text-[#0F172A] shadow-xs'
-                  : 'text-slate-100 hover:text-white'
+                  ? 'bg-[#091D40] text-white'
+                  : 'text-[#475569] hover:text-[#0F172A]'
               }`}
             >
               Structural Biologist
@@ -364,20 +342,20 @@ export const ClinicalBriefPanel: React.FC<ClinicalBriefPanelProps> = ({
             type="button"
             onClick={onGenerateBrief}
             disabled={isGeneratingBrief || (isLoadingStructure && !isEgfrPocMode)}
-            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap shadow-sm ${
+            className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap ${
               clinicalBrief && !audienceMismatch
-                ? 'bg-white/15 border border-white/30 text-white hover:bg-white/25'
-                : 'bg-[#F97316] text-white hover:bg-orange-600'
+                ? 'border border-slate-300 bg-white text-[#0F172A] hover:bg-slate-50'
+                : 'bg-[#091D40] text-white hover:bg-[#102A5C]'
             }`}
           >
             {isGeneratingBrief ? (
               <>
-                <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
                 <span>Synthesizing...</span>
               </>
             ) : clinicalBrief ? (
               <>
-                <RefreshCw className="w-4 h-4 shrink-0" />
+                <RefreshCw className="w-3.5 h-3.5 shrink-0" />
                 <span>
                   {audienceMismatch
                     ? `Regenerate (${AUDIENCE_LABELS[briefAudience]})`
@@ -386,7 +364,7 @@ export const ClinicalBriefPanel: React.FC<ClinicalBriefPanelProps> = ({
               </>
             ) : (
               <>
-                <FileText className="w-4 h-4 shrink-0" />
+                <FileText className="w-3.5 h-3.5 shrink-0" />
                 <span>Generate Clinical Brief</span>
               </>
             )}
@@ -395,20 +373,18 @@ export const ClinicalBriefPanel: React.FC<ClinicalBriefPanelProps> = ({
       </div>
 
       {/* Collapsible Grounding Context Bar */}
-      <div className="no-print px-6 py-3 border-b border-slate-200 bg-[#EEF2FF]/65 flex flex-wrap items-center justify-between gap-2 text-sm text-slate-700">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-xs font-semibold">
-          <span className="text-indigo-900">
+      <div className="no-print px-6 py-2.5 border-b border-slate-200 bg-[#F8FAFC] flex flex-wrap items-center justify-between gap-2 text-xs text-[#475569]">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono font-medium">
+          <span className="text-[#0F172A]">
             {isEgfrPocMode ? 'AF3 4-state metrics' : 'AF2 PDB biophysics'}
           </span>
-          <span className="text-indigo-300" aria-hidden="true">·</span>
-          <span className="text-teal-800">{trialsCount} recruiting trials</span>
+          <span className="text-slate-300" aria-hidden="true">·</span>
+          <span>{trialsCount} recruiting trials</span>
           {alphaMissenseSummary?.score !== null &&
             alphaMissenseSummary?.score !== undefined && (
               <>
-                <span className="text-indigo-300" aria-hidden="true">·</span>
-                <span className="text-[#7C3AED]">
-                  AlphaMissense {alphaMissenseSummary.score.toFixed(3)}
-                </span>
+                <span className="text-slate-300" aria-hidden="true">·</span>
+                <span>AlphaMissense {alphaMissenseSummary.score.toFixed(3)}</span>
               </>
             )}
         </div>
@@ -416,7 +392,7 @@ export const ClinicalBriefPanel: React.FC<ClinicalBriefPanelProps> = ({
           type="button"
           onClick={() => setShowContextDetails((prev) => !prev)}
           aria-expanded={showContextDetails}
-          className="inline-flex items-center gap-1 text-xs font-bold text-indigo-800 hover:text-indigo-950 cursor-pointer"
+          className="inline-flex items-center gap-1 text-xs font-medium text-[#475569] hover:text-[#0F172A] cursor-pointer"
         >
           <span>Grounding details</span>
           <ChevronDown
@@ -428,28 +404,30 @@ export const ClinicalBriefPanel: React.FC<ClinicalBriefPanelProps> = ({
       </div>
 
       {showContextDetails && (
-        <div className="no-print px-6 py-3.5 border-b border-slate-200 bg-slate-50 text-sm text-slate-700 leading-relaxed">
+        <div className="no-print px-6 py-3.5 border-b border-slate-200 bg-white text-sm text-[#475569] leading-[1.6]">
           All distances, SASA deltas, BLOSUM62 scores, and AlphaMissense values are computed deterministically before synthesis and passed as structured facts alongside Google Search grounding. Output is for research and decision support only.
         </div>
       )}
 
-      <div className="p-6 space-y-5 bg-[#F8FAFC]/60">
+      <div className="p-6 space-y-5 bg-white">
         {/* Error State */}
         {briefError && (
           <div
             role="alert"
-            className={`no-print rounded-xl border px-5 py-4 flex flex-wrap items-start justify-between gap-3 text-[15px] ${
-              briefError.code === 'MODEL_OVERLOADED' ||
-              briefError.code === 'QUOTA_EXCEEDED' ||
-              briefError.code === 'RATE_LIMITED'
-                ? 'border-amber-300 bg-[#FFFBEB] text-amber-950'
-                : 'border-rose-300 bg-[#FFF1F2] text-rose-900'
-            }`}
+            className="no-print rounded-lg border border-slate-200 bg-white px-5 py-4 flex flex-wrap items-start justify-between gap-3 text-[15px]"
           >
             <div className="flex items-start gap-3">
-              <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
+              <AlertTriangle
+                className={`w-5 h-5 shrink-0 mt-0.5 ${
+                  briefError.code === 'MODEL_OVERLOADED' ||
+                  briefError.code === 'QUOTA_EXCEEDED' ||
+                  briefError.code === 'RATE_LIMITED'
+                    ? 'text-[#D97706]'
+                    : 'text-[#DC2626]'
+                }`}
+              />
               <div className="space-y-0.5">
-                <div className="font-bold">
+                <div className="font-semibold text-[#0F172A]">
                   {briefError.code === 'MODEL_OVERLOADED'
                     ? 'Service temporarily overloaded (503)'
                     : briefError.code === 'RATE_LIMITED'
@@ -458,7 +436,7 @@ export const ClinicalBriefPanel: React.FC<ClinicalBriefPanelProps> = ({
                         ? 'Rate limit or quota reached (429)'
                         : 'Clinical brief generation unavailable'}
                 </div>
-                <p>{briefError.message}</p>
+                <p className="text-sm text-[#475569]">{briefError.message}</p>
               </div>
             </div>
             {briefError.retryable && (
@@ -466,57 +444,55 @@ export const ClinicalBriefPanel: React.FC<ClinicalBriefPanelProps> = ({
                 type="button"
                 onClick={onGenerateBrief}
                 disabled={isGeneratingBrief}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-current/25 bg-white px-3.5 py-2 text-sm font-bold hover:bg-slate-50 cursor-pointer shrink-0"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-[#0F172A] hover:bg-slate-50 cursor-pointer shrink-0"
               >
-                <RefreshCw className="w-4 h-4" />
+                <RefreshCw className="w-3.5 h-3.5" />
                 <span>Retry</span>
               </button>
             )}
           </div>
         )}
 
-        {/* Loading Skeleton */}
+        {/* Calm Loading State (Zero pulsing boxes) */}
         {isGeneratingBrief && (
           <div className="space-y-4" aria-live="polite">
-            <div className="flex items-center gap-2.5 text-[15px] font-medium text-slate-700">
-              <Loader2 className="w-5 h-5 text-indigo-600 animate-spin shrink-0" />
+            <div className="flex items-center gap-2.5 text-[15px] font-medium text-[#0F172A]">
+              <Loader2 className="w-4.5 h-4.5 text-[#091D40] animate-spin shrink-0" />
               <span>
                 Grounding{' '}
-                <span className="font-mono font-bold text-slate-900">
+                <span className="font-mono font-semibold">
                   {geneSymbol} {mutationRaw}
                 </span>{' '}
                 against OncoKB, CIViC, NCCN, and PubMed...
               </span>
             </div>
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
               {[
                 'Resistance Mechanism',
                 'Alternative Inhibitors',
                 'MTB Actionability & Trials',
-              ].map((title, idx) => {
-                const st = BRIEF_CARD_STYLES[idx];
-                return (
-                  <div
-                    key={title}
-                    className={`bg-white border border-slate-200 ${st.topBar} rounded-xl p-5 shadow-sm space-y-3 animate-pulse`}
-                  >
-                    <div className="text-[16px] font-bold text-slate-400">
-                      {st.code}. {title}
-                    </div>
-                    <div className="h-3 bg-slate-200 rounded w-5/6" />
-                    <div className="h-3 bg-slate-200 rounded w-full" />
-                    <div className="h-3 bg-slate-200 rounded w-4/5" />
-                    <div className="h-3 bg-slate-200 rounded w-2/3" />
+              ].map((title, idx) => (
+                <div
+                  key={title}
+                  className="bg-white border border-slate-200 rounded-lg p-5 space-y-3"
+                >
+                  <div className="flex items-center gap-2 text-sm font-semibold text-slate-400">
+                    <span className="font-mono text-xs">{BRIEF_SECTION_CODES[idx]}</span>
+                    <span>{title}</span>
                   </div>
-                );
-              })}
+                  <div className="h-2.5 bg-slate-100 rounded w-5/6" />
+                  <div className="h-2.5 bg-slate-100 rounded w-full" />
+                  <div className="h-2.5 bg-slate-100 rounded w-4/5" />
+                  <div className="h-2.5 bg-slate-100 rounded w-2/3" />
+                </div>
+              ))}
             </div>
           </div>
         )}
 
         {/* Pre-Generation 3-Card Preview */}
         {!clinicalBrief && !isGeneratingBrief && (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             {[
               {
                 title: 'Resistance Mechanism',
@@ -530,78 +506,72 @@ export const ClinicalBriefPanel: React.FC<ClinicalBriefPanelProps> = ({
                 title: 'MTB Actionability & Trials',
                 desc: 'Aligns recruiting ClinicalTrials.gov NCT studies with structural QC confidence guardrails.',
               },
-            ].map((card, idx) => {
-              const st = BRIEF_CARD_STYLES[idx];
-              return (
-                <div
-                  key={card.title}
-                  className={`bg-white border border-slate-200 ${st.topBar} rounded-xl p-5 shadow-sm`}
-                >
-                  <div className="flex items-center gap-2.5">
-                    <span
-                      className={`rounded-md px-2 py-0.5 font-mono text-xs font-bold ${st.badge}`}
-                    >
-                      {st.code}
-                    </span>
-                    <h3 className="text-[16px] font-bold text-slate-900">
-                      {card.title}
-                    </h3>
-                  </div>
-                  <p className="mt-3 text-[15px] text-slate-600 leading-[1.6]">
-                    {card.desc}
-                  </p>
+            ].map((card, idx) => (
+              <div
+                key={card.title}
+                className="bg-white border border-slate-200 rounded-lg p-5"
+              >
+                <div className="flex items-center gap-2">
+                  <span className="font-mono text-xs font-semibold text-[#475569]">
+                    {BRIEF_SECTION_CODES[idx]}
+                  </span>
+                  <h3 className="text-[15px] font-semibold text-[#0F172A]">
+                    {card.title}
+                  </h3>
                 </div>
-              );
-            })}
+                <p className="mt-2.5 text-[15px] text-[#475569] leading-[1.6]">
+                  {card.desc}
+                </p>
+              </div>
+            ))}
           </div>
         )}
 
-        {/* Generated 3-Card Brief (01 Crimson, 02 Emerald/Teal, 03 Royal Indigo) */}
+        {/* Generated 3-Card Brief */}
         {clinicalBrief && !isGeneratingBrief && (
           <div className="space-y-5">
             {audienceMismatch && (
-              <div className="no-print rounded-xl border border-amber-300 bg-[#FFFBEB] px-4 py-3 text-sm font-medium text-amber-950">
+              <div className="no-print rounded-lg border border-amber-200 bg-white px-4 py-3 text-sm text-[#475569]">
+                <span className="font-semibold text-[#D97706] mr-1.5">Audience changed:</span>
                 Showing <strong>{AUDIENCE_LABELS[clinicalBrief.audience]}</strong> brief. Click{' '}
                 <strong>Regenerate</strong> to re-synthesize for{' '}
                 <strong>{AUDIENCE_LABELS[briefAudience]}</strong>.
               </div>
             )}
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
               {clinicalBrief.sections.map((section, idx) => {
-                const st = BRIEF_CARD_STYLES[idx] || BRIEF_CARD_STYLES[idx % 3];
+                const code = BRIEF_SECTION_CODES[idx] || `0${idx + 1}`;
                 const cleanTitle = section.title.replace(/^0?[1-3]\.\s*/, '');
                 return (
                   <article
                     key={section.id}
-                    className={`bg-white border border-slate-200 ${st.topBar} rounded-xl p-5 shadow-sm flex flex-col gap-3.5 print-break-inside-avoid`}
+                    className="bg-white border border-slate-200 rounded-lg p-5 flex flex-col gap-3.5 print-break-inside-avoid"
                   >
-                    <header className="pb-3 border-b border-slate-100 flex items-start gap-2.5">
-                      <span
-                        className={`rounded-md px-2 py-0.5 font-mono text-xs font-bold shrink-0 mt-0.5 ${st.badge}`}
-                      >
-                        {st.code}
+                    <header className="pb-3 border-b border-slate-200 flex items-baseline gap-2">
+                      <span className="font-mono text-xs font-semibold text-[#091D40] shrink-0">
+                        {code}
                       </span>
-                      <h3 className="text-[16px] font-bold text-[#0F172A] leading-snug">
+                      <h3 className="text-[15px] font-semibold text-[#0F172A] leading-snug">
                         {cleanTitle}
                       </h3>
                     </header>
                     <div className="flex-1">
-                      {renderSectionMarkdown(section.content, st.bullet)}
+                      {renderSectionMarkdown(section.content)}
                     </div>
                   </article>
                 );
               })}
             </div>
 
-            {/* Bright Interactive Teal/Indigo Pill Chips for Verified Google Search Citations */}
-            <div className="bg-white border border-slate-200 rounded-xl p-5 shadow-2xs space-y-3.5 print-break-inside-avoid">
+            {/* Verified Google Search Citations */}
+            <div className="bg-white border border-slate-200 rounded-lg p-5 space-y-3 print-break-inside-avoid">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-[15px] font-bold text-slate-900">
-                  <Globe className="w-4 h-4 text-teal-600 shrink-0" />
+                <div className="flex items-center gap-2 text-sm font-semibold text-[#0F172A]">
+                  <Globe className="w-4 h-4 text-[#0D9488] shrink-0" />
                   <span>Verified Google Search Citations</span>
                 </div>
-                <span className="font-mono text-xs font-semibold text-slate-500 tabular-nums">
+                <span className="font-mono text-xs text-[#64748B] tabular-nums">
                   {safeCitations.length}{' '}
                   {safeCitations.length === 1 ? 'source' : 'sources'} ·{' '}
                   {new Date(clinicalBrief.generatedAt).toLocaleTimeString([], {
@@ -612,7 +582,7 @@ export const ClinicalBriefPanel: React.FC<ClinicalBriefPanelProps> = ({
               </div>
 
               {safeCitations.length > 0 ? (
-                <div className="flex flex-wrap gap-2.5">
+                <div className="flex flex-wrap gap-2">
                   {safeCitations.map((citation, idx) => {
                     const showDistinctDomain =
                       citation.domain &&
@@ -624,31 +594,31 @@ export const ClinicalBriefPanel: React.FC<ClinicalBriefPanelProps> = ({
                         href={citation.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="group inline-flex items-center gap-2 max-w-full rounded-full border border-indigo-200 bg-indigo-50/75 hover:border-teal-500 hover:bg-teal-50 hover:shadow-xs px-3.5 py-1.5 text-sm text-indigo-950 transition-all"
+                        className="group inline-flex items-center gap-2 max-w-full rounded-md border border-slate-200 bg-[#F8FAFC] hover:border-[#091D40] hover:bg-white px-3 py-1.5 text-xs text-[#0F172A] transition-colors"
                       >
-                        <span className="font-semibold truncate max-w-[280px] group-hover:text-teal-950">
+                        <span className="font-medium truncate max-w-[280px]">
                           {citation.title}
                         </span>
                         {showDistinctDomain && (
-                          <span className="rounded-full bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-indigo-700 group-hover:text-teal-700 shrink-0">
+                          <span className="font-mono text-[11px] text-[#64748B] shrink-0">
                             {citation.domain}
                           </span>
                         )}
-                        <ExternalLink className="w-3.5 h-3.5 text-indigo-600 group-hover:text-teal-700 shrink-0 no-print" />
+                        <ExternalLink className="w-3 h-3 text-[#475569] group-hover:text-[#091D40] shrink-0 no-print" />
                       </a>
                     );
                   })}
                 </div>
               ) : (
-                <p className="text-sm text-slate-500">
+                <p className="text-sm text-[#475569]">
                   No external web citations were returned for this response.
                 </p>
               )}
 
               {safeSuggestions.length > 0 && (
                 <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2">
-                  <span className="text-xs font-bold text-slate-500 mr-1">
-                    Explore further:
+                  <span className="text-xs font-medium text-[#64748B] mr-1">
+                    Related queries:
                   </span>
                   {safeSuggestions.map((suggestion, idx) => (
                     <a
@@ -656,7 +626,7 @@ export const ClinicalBriefPanel: React.FC<ClinicalBriefPanelProps> = ({
                       href={suggestion.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center rounded-full border border-teal-200 bg-teal-50/50 hover:border-teal-500 hover:bg-teal-100/70 px-3 py-1 text-xs font-semibold text-teal-900 transition-colors"
+                      className="inline-flex items-center rounded-md border border-slate-200 bg-white hover:border-[#091D40] px-2.5 py-1 text-xs font-medium text-[#334155] transition-colors"
                     >
                       {suggestion.label}
                     </a>
@@ -665,7 +635,7 @@ export const ClinicalBriefPanel: React.FC<ClinicalBriefPanelProps> = ({
               )}
             </div>
 
-            <div className="rounded-xl border border-slate-200 bg-white px-5 py-3.5 text-sm text-slate-600 leading-relaxed print-break-inside-avoid">
+            <div className="rounded-lg border border-slate-200 bg-[#F8FAFC] px-4 py-3 text-xs text-[#475569] leading-relaxed print-break-inside-avoid">
               {clinicalBrief.disclaimer}
             </div>
           </div>

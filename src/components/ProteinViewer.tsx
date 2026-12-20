@@ -9,7 +9,7 @@ import {
   RefreshCw,
   Upload,
 } from 'lucide-react';
-import { EGFR_AF3_STATE_ORDER, EGFR_AF3_STATES } from '../data/pocPresets';
+import { EGFR_AF3_STATES } from '../data/pocPresets';
 import {
   Af3StateKey,
   AlphaFoldMetadata,
@@ -104,6 +104,7 @@ export const ProteinViewer = React.forwardRef<ProteinViewerHandle, ProteinViewer
     const fileInputRef = useRef<HTMLInputElement | null>(null);
     const pocketSelectorRef = useRef<Record<string, unknown> | null>(null);
     const focusSelectorRef = useRef<Record<string, unknown> | null>(null);
+    const lastRenderKindRef = useRef<string | null>(null);
     const onSnapshotCapturedRef = useRef(onSnapshotCaptured);
     onSnapshotCapturedRef.current = onSnapshotCaptured;
 
@@ -227,6 +228,27 @@ export const ProteinViewer = React.forwardRef<ProteinViewerHandle, ProteinViewer
         }
 
         const viewer = viewerRef.current;
+
+        // Preserve exact camera orientation & zoom when toggling between AF3 states (e.g. WT+AQ4 vs T790M+AQ4)
+        const currentRenderKind = isUsingLocalAf3Cif
+          ? 'af3_egfr'
+          : `af2_${metadata?.uniprotId || mutationPos || 'pdb'}`;
+        let preservedView: number[] | null = null;
+        if (
+          isUsingLocalAf3Cif &&
+          lastRenderKindRef.current === 'af3_egfr' &&
+          typeof viewer.getView === 'function'
+        ) {
+          try {
+            const view = viewer.getView();
+            if (Array.isArray(view) && view.length > 0) {
+              preservedView = view;
+            }
+          } catch {
+            preservedView = null;
+          }
+        }
+
         viewer.clear();
         viewer.removeAllLabels();
         viewer.removeAllSurfaces();
@@ -280,10 +302,10 @@ export const ProteinViewer = React.forwardRef<ProteinViewerHandle, ProteinViewer
           viewer.addLabel(
             'T790/M790',
             {
-              font: 'IBM Plex Mono, monospace',
+              font: 'JetBrains Mono, monospace',
               fontSize: 12,
               fontColor: '#FFFFFF',
-              backgroundColor: '#0F172A',
+              backgroundColor: '#091D40',
               backgroundOpacity: 0.92,
               borderThickness: 1,
               borderColor: '#FF5F07',
@@ -433,7 +455,12 @@ export const ProteinViewer = React.forwardRef<ProteinViewerHandle, ProteinViewer
             }
           }
 
-          viewer.zoomTo(focusSel, 450);
+          if (preservedView && typeof viewer.setView === 'function') {
+            viewer.setView(preservedView);
+          } else {
+            viewer.zoomTo(focusSel, 450);
+          }
+          lastRenderKindRef.current = currentRenderKind;
         } else if (pdbText) {
           setHasBoundLigand(false);
           setMeasuredLigandDist(null);
@@ -554,11 +581,11 @@ export const ProteinViewer = React.forwardRef<ProteinViewerHandle, ProteinViewer
             viewer.addLabel(
               `${mutationRaw}`,
               {
-                font: 'IBM Plex Mono, monospace',
+                font: 'JetBrains Mono, monospace',
                 fontSize: 12,
                 fontColor: '#FFFFFF',
-                backgroundColor: '#0F172A',
-                backgroundOpacity: 0.9,
+                backgroundColor: '#091D40',
+                backgroundOpacity: 0.92,
                 borderThickness: 1,
                 borderColor: '#FF5F07',
                 inFront: true,
@@ -571,6 +598,7 @@ export const ProteinViewer = React.forwardRef<ProteinViewerHandle, ProteinViewer
           } else {
             viewer.zoomTo({}, 450);
           }
+          lastRenderKindRef.current = currentRenderKind;
         }
 
         viewer.render();
@@ -787,29 +815,29 @@ export const ProteinViewer = React.forwardRef<ProteinViewerHandle, ProteinViewer
     return (
       <section
         id="viewer-section"
-        className="bg-white border border-slate-200/90 rounded-2xl shadow-md shadow-slate-900/5 overflow-hidden print-break-inside-avoid"
+        className="bg-white border border-slate-200 rounded-xl overflow-hidden print-break-inside-avoid"
       >
-        {/* Sleek Deep-Slate Header Bar (#0F172A) with Vivid Color-Dot Legend Pills */}
-        <div className="print-ink-header bg-[#0F172A] text-white px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3 min-w-0">
-            <h2 className="text-[17px] font-bold tracking-tight text-white whitespace-nowrap">
+        {/* Clean Scientific Card Header */}
+        <div className="print-ink-header bg-white border-b border-slate-200 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-baseline gap-2.5 min-w-0">
+            <h2 className="text-[16px] font-semibold text-[#0F172A] whitespace-nowrap">
               3D Structural Viewer
             </h2>
-            <span className="text-sm font-medium text-slate-300 truncate">
+            <span className="text-xs font-mono text-[#475569] truncate">
               {viewerStatusText}
             </span>
           </div>
 
-          {/* Vivid Color-Dot Legend Pills */}
+          {/* Data-Only Compact Legend Badges */}
           <div className="flex flex-wrap items-center gap-2 shrink-0">
             {isUsingLocalAf3Cif && hasBoundLigand && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 px-3 py-1 text-xs font-semibold text-emerald-100 whitespace-nowrap">
-                <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0" aria-hidden="true" />
-                <span>Erlotinib AQ4</span>
+              <span className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-[#F8FAFC] px-2.5 py-1 text-xs font-medium text-[#0F172A] whitespace-nowrap">
+                <span className="w-2 h-2 rounded-full bg-[#0D9488] shrink-0" aria-hidden="true" />
+                <span>Erlotinib (AQ4)</span>
               </span>
             )}
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-500/20 border border-orange-400/55 px-3 py-1 text-xs font-semibold text-orange-100 whitespace-nowrap">
-              <span className="w-2.5 h-2.5 rounded-full bg-orange-400 shrink-0" aria-hidden="true" />
+            <span className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-[#F8FAFC] px-2.5 py-1 text-xs font-medium text-[#0F172A] whitespace-nowrap">
+              <span className="w-2 h-2 rounded-full bg-[#FF5F07] shrink-0" aria-hidden="true" />
               <span className="font-mono">
                 {isUsingLocalAf3Cif
                   ? activeAf3StateKey.includes('T790M')
@@ -819,53 +847,87 @@ export const ProteinViewer = React.forwardRef<ProteinViewerHandle, ProteinViewer
               </span>
             </span>
             {isShowingStericClash && effectiveClashDist !== null && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-500/25 border border-rose-400/65 px-3 py-1 text-xs font-bold text-rose-100 font-mono tabular-nums whitespace-nowrap">
-                <span className="relative flex h-2.5 w-2.5 shrink-0" aria-hidden="true">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500" />
-                </span>
+              <span className="inline-flex items-center gap-1.5 rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-semibold text-[#DC2626] font-mono tabular-nums whitespace-nowrap">
+                <span className="w-2 h-2 rounded-full bg-[#DC2626] shrink-0" aria-hidden="true" />
                 <span>{effectiveClashDist.toFixed(2)} Å Clash</span>
               </span>
             )}
           </div>
         </div>
 
-        {/* PoC 4-State Switcher + Viewer Action Toolbar */}
-        <div className="no-print px-5 py-3 border-b border-slate-200 bg-slate-50/90 flex flex-wrap items-center justify-between gap-3">
+        {/* PoC WT vs. Mutant Segmented Comparison Toggle + Viewer Controls */}
+        <div className="no-print px-5 py-2.5 border-b border-slate-200 bg-[#F8FAFC] flex flex-wrap items-center justify-between gap-3">
           {isEgfrPocMode ? (
-            <div className="inline-flex flex-wrap items-center gap-1.5 p-1 bg-slate-200/75 rounded-xl">
-              {EGFR_AF3_STATE_ORDER.map((key) => {
-                const st = EGFR_AF3_STATES[key];
-                const isSelected = activeAf3StateKey === key;
-                const stateHasClash =
-                  st.min_res790_to_drug_dist_A !== null &&
-                  st.min_res790_to_drug_dist_A < 2.2;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => onSelectAf3State(key)}
-                    className={`px-3.5 py-1.5 text-[13px] font-bold rounded-lg transition-all cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
-                      isSelected
-                        ? stateHasClash
-                          ? 'bg-rose-600 text-white shadow-sm'
-                          : 'bg-gradient-to-r from-indigo-600 to-teal-600 text-white shadow-sm'
-                        : 'text-slate-700 hover:text-slate-950 hover:bg-white/60'
-                    }`}
-                  >
-                    <span>{st.shortLabel}</span>
-                    {stateHasClash && (
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Primary Drug-Bound Comparison Segmented Toggle (Camera-Locked) */}
+              <div
+                role="group"
+                aria-label="Compare wild-type versus mutant drug-bound complex"
+                className="inline-flex items-center p-0.5 rounded-lg border border-slate-200 bg-white"
+              >
+                {(['EGFR_WT_AQ4', 'EGFR_T790M_AQ4'] as Af3StateKey[]).map((key) => {
+                  const st = EGFR_AF3_STATES[key];
+                  const isSelected = activeAf3StateKey === key;
+                  const stateHasClash =
+                    st.min_res790_to_drug_dist_A !== null &&
+                    st.min_res790_to_drug_dist_A < 2.2;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => onSelectAf3State(key)}
+                      className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
+                        isSelected
+                          ? 'bg-[#091D40] text-white'
+                          : 'text-[#475569] hover:text-[#0F172A] hover:bg-slate-50'
+                      }`}
+                    >
+                      <span>{st.shortLabel}</span>
                       <span
-                        className={`font-mono text-[11px] font-bold ${
-                          isSelected ? 'text-rose-100' : 'text-rose-600'
+                        className={`font-mono text-[11px] tabular-nums ${
+                          isSelected
+                            ? stateHasClash
+                              ? 'text-rose-300'
+                              : 'text-teal-300'
+                            : stateHasClash
+                              ? 'text-[#DC2626]'
+                              : 'text-[#0D9488]'
                         }`}
                       >
-                        1.60 Å
+                        {st.min_res790_to_drug_dist_A?.toFixed(2)} Å
                       </span>
-                    )}
-                  </button>
-                );
-              })}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <span className="h-4 w-px bg-slate-200 hidden sm:inline-block" aria-hidden="true" />
+
+              {/* Apo Reference States */}
+              <div
+                role="group"
+                aria-label="Unbound Apo reference states"
+                className="inline-flex items-center p-0.5 rounded-lg border border-slate-200 bg-white"
+              >
+                {(['EGFR_WT_apo', 'EGFR_T790M_apo'] as Af3StateKey[]).map((key) => {
+                  const st = EGFR_AF3_STATES[key];
+                  const isSelected = activeAf3StateKey === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => onSelectAf3State(key)}
+                      className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                        isSelected
+                          ? 'bg-[#091D40] text-white'
+                          : 'text-[#475569] hover:text-[#0F172A] hover:bg-slate-50'
+                      }`}
+                    >
+                      {st.shortLabel}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-2">
@@ -873,16 +935,16 @@ export const ProteinViewer = React.forwardRef<ProteinViewerHandle, ProteinViewer
                 <div
                   role="group"
                   aria-label="3D structure coloring mode"
-                  className="inline-flex items-center rounded-xl border border-violet-200 bg-violet-50/70 p-1 text-[13px]"
+                  className="inline-flex items-center rounded-lg border border-slate-200 bg-white p-0.5 text-xs"
                 >
-                  <span className="px-2.5 font-semibold text-violet-900/75">Color:</span>
+                  <span className="px-2.5 font-medium text-[#475569]">Color by</span>
                   <button
                     type="button"
                     onClick={() => setColorMode('plddt')}
-                    className={`px-3 py-1 rounded-lg font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                    className={`px-2.5 py-1 rounded-md font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                       effectiveColorMode === 'plddt'
-                        ? 'bg-[#0F172A] text-white shadow-xs'
-                        : 'text-slate-700 hover:text-slate-950'
+                        ? 'bg-[#091D40] text-white'
+                        : 'text-[#475569] hover:text-[#0F172A]'
                     }`}
                   >
                     pLDDT
@@ -898,10 +960,10 @@ export const ProteinViewer = React.forwardRef<ProteinViewerHandle, ProteinViewer
                           ? 'Loading AlphaMissense annotations...'
                           : 'AlphaMissense unavailable for this target'
                     }
-                    className={`px-3 py-1 rounded-lg font-bold transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap ${
+                    className={`px-2.5 py-1 rounded-md font-semibold transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed whitespace-nowrap ${
                       effectiveColorMode === 'alphamissense'
-                        ? 'bg-violet-600 text-white shadow-xs'
-                        : 'text-slate-700 hover:text-slate-950'
+                        ? 'bg-[#091D40] text-white'
+                        : 'text-[#475569] hover:text-[#0F172A]'
                     }`}
                   >
                     AlphaMissense
@@ -911,24 +973,24 @@ export const ProteinViewer = React.forwardRef<ProteinViewerHandle, ProteinViewer
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={handleFocusPocket}
               disabled={(!pdbText && !isUsingLocalAf3Cif) || (isLoading && !isUsingLocalAf3Cif)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] font-semibold rounded-lg border border-slate-300 bg-white text-slate-800 hover:border-indigo-400 hover:bg-indigo-50/50 disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md border border-slate-200 bg-white text-[#0F172A] hover:border-slate-300 hover:bg-slate-50 disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
-              <Crosshair className="w-3.5 h-3.5 text-orange-500" />
+              <Crosshair className="w-3.5 h-3.5 text-[#FF5F07]" />
               <span>Focus Pocket</span>
             </button>
             <button
               type="button"
               onClick={handleTogglePocketSurface}
               disabled={(!pdbText && !isUsingLocalAf3Cif) || (isLoading && !isUsingLocalAf3Cif)}
-              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] font-semibold rounded-lg border transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-40 ${
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md border transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-40 ${
                 showPocketSurface
-                  ? 'border-indigo-600 bg-indigo-600 text-white shadow-xs'
-                  : 'border-slate-300 bg-white text-slate-800 hover:border-indigo-400'
+                  ? 'border-[#091D40] bg-[#091D40] text-white'
+                  : 'border-slate-200 bg-white text-[#0F172A] hover:border-slate-300 hover:bg-slate-50'
               }`}
             >
               <Layers className="w-3.5 h-3.5" />
@@ -938,9 +1000,9 @@ export const ProteinViewer = React.forwardRef<ProteinViewerHandle, ProteinViewer
               type="button"
               onClick={handleResetView}
               disabled={(!pdbText && !isUsingLocalAf3Cif) || (isLoading && !isUsingLocalAf3Cif)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[13px] font-semibold rounded-lg border border-slate-300 bg-white text-slate-800 hover:border-slate-400 hover:bg-slate-50 disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md border border-slate-200 bg-white text-[#0F172A] hover:border-slate-300 hover:bg-slate-50 disabled:opacity-40 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
-              <Maximize2 className="w-3.5 h-3.5 text-slate-500" />
+              <Maximize2 className="w-3.5 h-3.5 text-[#475569]" />
               <span>Reset</span>
             </button>
             {isEgfrPocMode && (
@@ -955,9 +1017,9 @@ export const ProteinViewer = React.forwardRef<ProteinViewerHandle, ProteinViewer
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-[13px] font-semibold text-slate-800 hover:border-teal-500 hover:bg-teal-50/50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-[#0F172A] hover:border-slate-300 hover:bg-slate-50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                 >
-                  <Upload className="w-3.5 h-3.5 text-teal-600" />
+                  <Upload className="w-3.5 h-3.5 text-[#475569]" />
                   <span>Upload .cif</span>
                 </button>
               </>
@@ -967,9 +1029,9 @@ export const ProteinViewer = React.forwardRef<ProteinViewerHandle, ProteinViewer
 
         {/* Diagnostics Banner */}
         {(cifError || uploadNotice || renderError) && (
-          <div className="no-print px-5 py-2.5 bg-rose-50 border-b border-rose-200 flex flex-wrap items-center justify-between gap-2 text-sm text-rose-800">
+          <div className="no-print px-5 py-2.5 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-sm text-[#DC2626]">
             <div className="flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 text-rose-700 shrink-0" />
+              <AlertCircle className="w-4 h-4 text-[#DC2626] shrink-0" />
               <span>
                 {cifError
                   ? `AF3 .cif load issue (${activeAf3StateKey}): ${cifError}`
@@ -980,7 +1042,7 @@ export const ProteinViewer = React.forwardRef<ProteinViewerHandle, ProteinViewer
               <button
                 type="button"
                 onClick={onRetryLoadCif}
-                className="inline-flex items-center gap-1 rounded-lg border border-rose-300 bg-white px-2.5 py-1 text-xs font-semibold text-rose-800 hover:bg-rose-100 cursor-pointer whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-[#0F172A] hover:bg-slate-50 cursor-pointer whitespace-nowrap shrink-0"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 <span>Retry</span>
@@ -990,7 +1052,7 @@ export const ProteinViewer = React.forwardRef<ProteinViewerHandle, ProteinViewer
         )}
 
         {/* Interactive WebGL Viewport (hidden during print) */}
-        <div className="no-print relative w-full h-[420px] sm:h-[490px] bg-[#F8FAFC]">
+        <div className="no-print relative w-full h-[440px] sm:h-[510px] bg-[#F8FAFC]">
           <div
             ref={containerRef}
             className="w-full h-full cursor-grab active:cursor-grabbing"
@@ -999,8 +1061,8 @@ export const ProteinViewer = React.forwardRef<ProteinViewerHandle, ProteinViewer
 
           {((isLoading && !isUsingLocalAf3Cif) || (isLoadingCif && !isUsingLocalAf3Cif)) && (
             <div className="absolute inset-0 bg-white/85 backdrop-blur-[1px] flex flex-col items-center justify-center gap-2.5 z-10">
-              <Loader2 className="w-6 h-6 text-indigo-600 animate-spin" />
-              <div className="text-sm font-semibold text-slate-800">
+              <Loader2 className="w-5 h-5 text-[#091D40] animate-spin" />
+              <div className="text-sm font-medium text-[#0F172A]">
                 {isLoadingCif
                   ? `Loading ${activeAf3StateKey}.cif...`
                   : 'Loading AlphaFold coordinates...'}
@@ -1009,12 +1071,12 @@ export const ProteinViewer = React.forwardRef<ProteinViewerHandle, ProteinViewer
           )}
 
           {!isLoading && !isLoadingCif && !isUsingLocalAf3Cif && (error || scriptError) && (
-            <div className="absolute inset-0 bg-slate-50 flex flex-col items-center justify-center p-6 text-center z-10">
-              <div className="max-w-md border border-rose-200 bg-white rounded-xl p-5 shadow-xs">
-                <div className="text-sm font-bold text-rose-700">
+            <div className="absolute inset-0 bg-[#F8FAFC] flex flex-col items-center justify-center p-6 text-center z-10">
+              <div className="max-w-md border border-slate-200 bg-white rounded-xl p-5">
+                <div className="text-sm font-semibold text-[#DC2626]">
                   Structure Load Unavailable
                 </div>
-                <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">
+                <p className="mt-1.5 text-sm text-[#475569] leading-relaxed">
                   {error || scriptError}
                 </p>
               </div>
@@ -1025,7 +1087,7 @@ export const ProteinViewer = React.forwardRef<ProteinViewerHandle, ProteinViewer
             <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center text-slate-400">
               <Eye className="w-6 h-6 mb-2 text-slate-300" />
               <p className="text-sm">
-                Select a demo case or run Live Target to render the 3D structure.
+                Select a benchmark case or run Live Target to render the 3D structure.
               </p>
             </div>
           )}
@@ -1047,57 +1109,57 @@ export const ProteinViewer = React.forwardRef<ProteinViewerHandle, ProteinViewer
         </div>
 
         {/* Crisp Scientific Legend Footer */}
-        <div className="px-5 py-3 border-t border-slate-200 bg-slate-50/80 flex flex-wrap items-center justify-between gap-3 text-[13px] text-slate-600">
+        <div className="px-5 py-2.5 border-t border-slate-200 bg-white flex flex-wrap items-center justify-between gap-3 text-xs text-[#475569]">
           {effectiveColorMode === 'alphamissense' ? (
             <div className="flex flex-wrap items-center gap-4">
-              <span className="font-bold text-violet-900">AlphaMissense:</span>
-              <span className="inline-flex items-center gap-1.5 font-mono font-medium tabular-nums">
-                <span className="w-2.5 h-2.5 rounded-xs bg-[#2563EB] inline-block" />
+              <span className="font-semibold text-[#0F172A]">AlphaMissense</span>
+              <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
+                <span className="w-2.5 h-2.5 rounded-[2px] bg-[#2563EB] inline-block" />
                 &lt;0.340 Benign
               </span>
-              <span className="inline-flex items-center gap-1.5 font-mono font-medium tabular-nums">
-                <span className="w-2.5 h-2.5 rounded-xs bg-[#F59E0B] inline-block" />
+              <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
+                <span className="w-2.5 h-2.5 rounded-[2px] bg-[#F59E0B] inline-block" />
                 0.340–0.564
               </span>
-              <span className="inline-flex items-center gap-1.5 font-mono font-medium tabular-nums">
-                <span className="w-2.5 h-2.5 rounded-xs bg-[#DC2626] inline-block" />
+              <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
+                <span className="w-2.5 h-2.5 rounded-[2px] bg-[#DC2626] inline-block" />
                 &gt;0.564 Pathogenic
               </span>
             </div>
           ) : (
             <div className="flex flex-wrap items-center gap-4">
-              <span className="font-bold text-slate-800">pLDDT:</span>
-              <span className="inline-flex items-center gap-1.5 font-mono font-medium tabular-nums">
-                <span className="w-2.5 h-2.5 rounded-xs bg-[#0053D6] inline-block" />
+              <span className="font-semibold text-[#0F172A]">pLDDT</span>
+              <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
+                <span className="w-2.5 h-2.5 rounded-[2px] bg-[#0053D6] inline-block" />
                 &gt;90
               </span>
-              <span className="inline-flex items-center gap-1.5 font-mono font-medium tabular-nums">
-                <span className="w-2.5 h-2.5 rounded-xs bg-[#65CBF3] inline-block" />
+              <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
+                <span className="w-2.5 h-2.5 rounded-[2px] bg-[#65CBF3] inline-block" />
                 70–90
               </span>
-              <span className="inline-flex items-center gap-1.5 font-mono font-medium tabular-nums">
-                <span className="w-2.5 h-2.5 rounded-xs bg-[#FFDB13] inline-block" />
+              <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
+                <span className="w-2.5 h-2.5 rounded-[2px] bg-[#FFDB13] inline-block" />
                 50–70
               </span>
-              <span className="inline-flex items-center gap-1.5 font-mono font-medium tabular-nums">
-                <span className="w-2.5 h-2.5 rounded-xs bg-[#FF7D45] inline-block" />
+              <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
+                <span className="w-2.5 h-2.5 rounded-[2px] bg-[#FF7D45] inline-block" />
                 &lt;50
               </span>
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-4 font-semibold text-slate-800">
+          <div className="flex flex-wrap items-center gap-4 font-medium text-[#0F172A]">
             <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-xs bg-[#3B82F6] inline-block" />
+              <span className="w-2.5 h-2.5 rounded-[2px] bg-[#3B82F6] inline-block" />
               <span>ATP Pocket</span>
             </span>
             <span className="inline-flex items-center gap-1.5 font-mono">
-              <span className="w-2.5 h-2.5 rounded-xs bg-[#FF5F07] inline-block" />
+              <span className="w-2.5 h-2.5 rounded-[2px] bg-[#FF5F07] inline-block" />
               <span>{isUsingLocalAf3Cif ? 'Res 790' : mutationRaw}</span>
             </span>
             {isUsingLocalAf3Cif && hasBoundLigand && (
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-xs bg-[#10B981] inline-block" />
+                <span className="w-2.5 h-2.5 rounded-[2px] bg-[#0D9488] inline-block" />
                 <span>{failingDrug || 'AQ4'}</span>
               </span>
             )}
