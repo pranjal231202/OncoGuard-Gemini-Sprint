@@ -1,4 +1,11 @@
-# OncoGuard
+## Live Deployment & Demo
+
+- **Live App (Google Cloud Run):** [Launch OncoGuard](https://oncoguard-371455905287.us-central1.run.app)
+- **Demo Video (Google Drive):** [Watch OncoGuard Demo Video (MP4)](https://drive.google.com/file/d/1tAnP-r0k0YX172xbiTlu7XdSa5VCNWaj/view?usp=drive_link)
+- **Active Model Configuration:** `gemini-3.5-flash-lite` with an optional `GEMINI_MODEL` environment override for zero-rebuild switching
+- **Safety Notice:** Research and decision-support only—not a medical device, not a diagnosis, and outputs must be independently verified against primary NCCN/OncoKB guidelines and FDA labeling.
+-
+- # OncoGuard
 
 **Zero-GPU 3D Structural Interpretation & Molecular Tumor Board (MTB) Workbench Downstream of 2D NGS Reports**
 
