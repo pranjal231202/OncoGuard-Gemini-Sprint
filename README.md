@@ -1,59 +1,63 @@
 # OncoGuard
 
-**Zero-GPU 3D Structural Interpretation & Molecular Tumor Board (MTB) Decision Support Downstream of 2D NGS Reports**
+**Zero-GPU 3D Structural Interpretation & Molecular Tumor Board (MTB) Workbench Downstream of 2D NGS Reports**
 
-> **Live Demo:** `[Add your Cloud Run / .ai.studio URL after publishing]`  
-> **Scope Notice:** Research and Molecular Tumor Board (MTB) decision-support prototype only — not a diagnostic or clinical prescribing device.
+> **Live Demo:** `[Paste your Cloud Run / .ai.studio URL after publishing]`  
+> **Scope Notice:** Research and Molecular Tumor Board (MTB) decision-support prototype only — not a validated clinical diagnostic or prescribing device.
 
 ---
 
 ## Overview
 
-Clinical Next-Generation Sequencing (NGS) panels report somatic mutations as flat 2D strings (e.g., `EGFR p.T790M`), leaving Molecular Tumor Boards to manually piece together *why* a targeted therapy failed, whether a novel variant is structurally disruptive, and which next-generation inhibitors or recruiting trials fit the patient's profile.
+Clinical Next-Generation Sequencing (NGS) panels report somatic mutations as flat 2D text strings (e.g., `EGFR p.T790M`), leaving Molecular Tumor Boards to manually investigate *why* a targeted therapy failed, how disruptive a variant is in 3D, and which next-generation inhibitors or recruiting trials match the patient's molecular profile.
 
-**OncoGuard** bridges 2D genomics and 3D structural biophysics in the browser with **zero local GPU requirements**. It pairs deterministic **AlphaFold 3 + Biopython** pocket physics and live **AlphaFold DB / AlphaMissense** data with **Google Search–grounded Gemini synthesis**—ensuring that every quantitative structural metric is computed deterministically before any LLM generates clinical commentary.
-
----
-
-## Key Capabilities
-
-* **4-State AlphaFold 3 Proof-of-Concept Audit:** Pre-computed `WT_apo`, `WT + Ligand`, `Mutant_apo`, and `Mutant + Ligand` structural audits (`EGFR T790M + Erlotinib`, `ABL1 T315I`) visualizing heavy-atom steric clashes, buried pocket SASA loss, pocket volume constriction, and local-vs-global QC divergence.
-* **Live Target Lookup (Any Human Protein):** Keyless, real-time retrieval of **AlphaFold 2 DB** 3D structures, biophysical substitution deltas (BLOSUM62, charge, hydrophobicity, volume, 5 Å neighbor shell), and live **AlphaMissense** pathogenicity scores directly from EMBL-EBI.
-* **AlphaMissense Pathogenicity & 3D Coloring:** Displays exact variant pathogenicity scores (`0.000–1.000`), mean per-residue mutational sensitivity, a 19-amino-acid mutational heatmap strip, and an interactive **`Color: pLDDT | AlphaMissense`** 3D cartoon toggle.
-* **2D NGS Report → 3D Auto-Triage:** Paste de-identified clinical NGS report text (or use one-click sample reports) to extract gene, UniProt ID, variant, and failing therapy server-side and immediately launch the corresponding 3D structural audit.
-* **Live Recruiting Trials (`ClinicalTrials.gov`):** Fetches active, recruiting clinical trials matching the active gene/variant with direct links to trial registries.
-* **Grounded MTB Clinical Brief (`Gemini + Google Search`):** Synthesizes OncoGuard's locked deterministic structural metrics with real-time oncology literature (OncoKB, NCCN, FDA labels, PubMed) and clickable web citations, with an audience toggle for **Clinical Oncologist** vs. **Structural Biologist**.
-* **One-Click MTB Report Export:** Exports a clean, print-ready HTML/PDF report (`OncoGuard_MTB_Brief.html`) embedding the captured 3D WebGL clash snapshot, biophysics metrics, AlphaMissense data, recruiting trials, and grounded Clinical Brief.
+**OncoGuard** turns 2D genomic findings into an interactive 3D structural audit directly in the browser with **zero local GPUs**. It combines deterministic **AlphaFold 3 + Biopython** pocket physics, live **EMBL-EBI AlphaFold DB**, **Google DeepMind AlphaMissense**, **UniProt**, and **ClinicalTrials.gov** lookups with **Google Search–grounded Gemini synthesis**—locking every biophysical measurement deterministically before any LLM generates clinical commentary.
 
 ---
 
-## How to Navigate the Web Tool
+## Core Capabilities
 
-OncoGuard is organized as a **4-tab clinical workbench** so you can inspect the 3D physics immediately without scrolling through dense walls of text.
+* **Unified Smart Target Search & Google-Style Autocomplete:** Enter any human gene, UniProt ID, mutation, and therapy in a single query bar with instant keyboard-navigable suggestions across 20+ high-priority oncology targets, live **UniProt REST API** search across the reviewed human proteome, and contextual mutation/drug suggestions.
+* **Automatic Dual-Tier Structural Routing:**
+  * **`AF3 Drug-Bound Complex`:** Automatically activates when querying validated pre-computed AlphaFold 3 ligand-bound complexes (`EGFR T790M + Erlotinib`, `ABL1 T315I`), exposing 4-state steric clash geometry, buried pocket SASA loss, pocket constriction, and a 1-click **`WT + Drug | Mutant + Drug`** 3D toggle.
+  * **`Live AF2 + AlphaMissense`:** Automatically activates for any other human protein, streaming live 3D coordinates and `pLDDT` from **AlphaFold DB**, evolutionary pathogenicity from **AlphaMissense**, deterministic browser-side 5 Å neighborhood & BLOSUM62/physicochemical math, and live trials.
+* **Built-In Structure Library & Local Session History:** Browse ready-to-run AF3 complexes and curated oncology targets (`BRAF V600E`, `ALK G1202R`, `KRAS G12C`, `TP53 R175H`, `PIK3CA H1047R`) in the **`Library`** drawer, and revisit up to 20 past de-identified analyses with one click via the **`History`** drawer (stored strictly in browser `localStorage`).
+* **2D NGS Report → 3D Auto-Triage (`Import 2D NGS`):** Paste de-identified clinical sequencing text (or pick one of two built-in NSCLC/Melanoma sample reports) to extract `gene`, `UniProt ID`, `mutation`, `failing drug`, and `cancer type` server-side and immediately launch the full 3D audit.
+* **Publication-Grade Visualizations & AlphaMissense 3D Mapping:**
+  * Interactive `3Dmol.js` WebGL viewer with **`Color: pLDDT | AlphaMissense`** switching.
+  * Responsive pure-SVG **WT vs. Mutant Comparison Chart** with a `2.20 Å` steric clash threshold line.
+  * Responsive pure-SVG **±15 Residue Local Sequence Context Profile** plotting AlphaMissense pathogenicity and structural confidence flanking the active mutation site.
+  * **19-Amino-Acid Mutational Sensitivity Strip** showing pathogenicity across every possible substitution at the mutated position.
+* **Live Recruiting Trials (`ClinicalTrials.gov`):** Fetches actively `RECRUITING` oncology studies matching the active gene/variant with phase badges and direct `NCT` links.
+* **Grounded MTB Clinical Brief (`Gemini + Google Search`):** Synthesizes locked biophysical metrics and live trial IDs into a structured 3-column brief with clickable web citations and an audience toggle (**`Clinical Oncologist`** vs. **`Structural Biologist`**).
+* **Built-In `? Guide` Tab & One-Click Report Export:** Includes an interactive onboarding guide and metric glossary directly in the app, plus **`Export Brief`** to print or download a self-contained `OncoGuard_MTB_Brief.html` packet embedding the cached 3D PNG snapshot.
 
-### Top Bar & Quick Controls
-* **Mode Switch (`4-State PoC` | `Live Target`):** Switch between validated 4-state AlphaFold 3 drug-binding benchmarks and live on-demand lookups for any UniProt target.
-* **Quick-Switch Demo Presets (Case Strip):** Jump directly into:
-  1. **`EGFR T790M · 3D Clash (PoC)`** — Validated 4-state AlphaFold 3 resistance benchmark.
-  2. **`BRAF V600E · Live AF2 + AlphaMissense`** — Live AlphaFold 2 DB + AlphaMissense + trials lookup (`P15056`).
-  3. **`Try 2D NGS Auto-Triage`** — Opens the NGS extraction modal pre-loaded with a sample clinical snippet.
-* **`Import 2D NGS`:** Opens the 2D NGS Report parser modal. Select **Sample 1 (NSCLC EGFR T790M)** or **Sample 2 (Melanoma BRAF V600E)**—or paste your own de-identified report text—and click **`Extract & Launch 3D Audit →`** to auto-populate and run the full pipeline.
-* **`Security` Shield Icon:** Opens the **Security & AI Safety** modal detailing OncoGuard's server-side proxy, rate limiting, deterministic grounding, and privacy safeguards.
-* **`Export Brief`:** Generates a printable view and downloadable `OncoGuard_MTB_Brief.html` containing all tabs plus the cached 3D molecular snapshot.
+---
 
-### The 4 Workspace Tabs
+## How to Navigate the Workbench
+
+### Top Bar & Target Context Bar
+* **Unified Query Bar (`Gene / Protein` + `Mutation` + `Therapy / Drug` + `Analyze`):** Type any gene (e.g., `EGFR`, `BRAF`, `ALK`) or UniProt ID for instant autocomplete and contextual variant/drug suggestions.
+* **`Library`:** Opens curated **AF3 Drug-Bound Complexes** and **Live Oncology Targets** for 1-click exploration.
+* **`Import 2D NGS`:** Opens the de-identified NGS text parser modal with one-click sample reports.
+* **`History`:** Opens a slide-over log of recent runs stored locally in your browser (`localStorage`) for instant reload.
+* **`Security` Shield Icon:** Opens the **Security & AI Safety Architecture** modal detailing all 6 active safeguards.
+* **`Export Brief`:** Generates a print-ready view and downloadable `OncoGuard_MTB_Brief.html` containing all tabs and the captured 3D molecular snapshot.
+
+### The Guided Workspace Tabs
 | Tab | What You Can Do Here |
 | :--- | :--- |
-| **1. `3D Structure`** *(Default)* | Rotate, zoom, and inspect the interactive `3Dmol.js` complex. In **PoC mode**, inspect the green ligand (`AQ4` / Erlotinib), orange gatekeeper (`Met790`), and red steric clash (`1.60 Å`) alongside top-line KPI cards. In **Live Target mode**, toggle **`Color: pLDDT \| AlphaMissense`** to map AlphaFold structural confidence vs. evolutionary pathogenicity directly onto the 3D protein. |
-| **2. `Biophysics & AlphaMissense`** | Inspect the full deterministic audit: 4-state binding pocket metrics, local-vs-global pLDDT/ipTM QC alert, 5 Å neighbor crowding table, physicochemical deltas (BLOSUM62, charge, hydrophobicity, volume), live **AlphaMissense** classification badge, and the **19-amino-acid mutational sensitivity strip**. |
-| **3. `Recruiting Trials`** | Browse live recruiting trials from **ClinicalTrials.gov** (badge shows active count) with trial phase tags and clickable `NCT` links opening directly in a new tab. |
-| **4. `MTB Clinical Brief`** | Select **`Clinical Oncologist`** or **`Structural Biologist`**, click **`Generate Clinical Brief`**, and review 3 structured cards (*01. Resistance Mechanism & Structural Interpretation*, *02. Next-Generation / Alternative Inhibitor Options*, *03. MTB Actionability & Trial Alignment Notes*) backed by clickable Google Search citations. |
+| **`01  3D Structure`** *(Default)* | Rotate and inspect the `3Dmol.js` complex. Flip **`WT + Erlotinib` \| `T790M + Erlotinib`** in AF3 mode to inspect the `1.60 Å` steric clash, or toggle **`Color: pLDDT \| AlphaMissense`** in Live mode to map structural confidence vs. evolutionary pathogenicity directly on the 3D fold. |
+| **`02  Biophysics & Charts`** | Inspect the **WT vs. Mutant SVG Comparison Chart**, the **±15 Residue Sequence Context Profile**, the **19-AA AlphaMissense Heatmap Strip**, local `pLDDT` vs. global `ipTM` QC alerts, 5 Å neighboring residues, and BLOSUM62/charge/hydrophobicity/volume shifts. |
+| **`03  Recruiting Trials`** | Review live recruiting oncology studies from **ClinicalTrials.gov** (badge displays active count) with trial phases and direct external `NCT` registry links. |
+| **`04  MTB Clinical Brief`** | Toggle **`Clinical Oncologist`** or **`Structural Biologist`**, click **`Generate Clinical Brief`**, and inspect three grounded cards (*01. Resistance Mechanism & Structural Interpretation*, *02. Next-Generation / Alternative Inhibitor Options*, *03. MTB Actionability & Trial Alignment Notes*) backed by verified Google Search citations. |
+| **`? Guide`** *(Right-Aligned)* | Quick-start walkthrough, AF3 vs. Live data mode comparison, and a concise glossary (`Steric Clash`, `pLDDT vs. ipTM`, `AlphaMissense` cutoffs, and AI guardrails) for first-time users. |
 
 ---
 
-## Validated Proof-of-Concept Benchmark (`EGFR T790M + Erlotinib`)
+## Validated AlphaFold 3 Benchmark (`EGFR T790M + Erlotinib`)
 
-All 4-state structural metrics are pre-computed deterministically from AlphaFold 3 `.cif` outputs via Biopython (`poc_metrics.json`) and locked before Gemini synthesis:
+All 4-state drug-binding metrics are computed deterministically from AlphaFold 3 `.cif` outputs via Biopython (`poc_metrics.json`) and locked prior to Gemini synthesis:
 
 | Structural Metric | Wild-Type + Erlotinib (`WT+AQ4`) | Mutant + Erlotinib (`T790M+AQ4`) | Delta / Interpretation |
 | :--- | :---: | :---: | :--- |
@@ -63,49 +67,48 @@ All 4-state structural metrics are pre-computed deterministically from AlphaFold
 | **Residue 790 pLDDT vs. Global ipTM** | `98.23` (`ipTM 0.96`) | `90.03` (`ipTM 0.96`) | **`-8.20` local drop masked by global `ipTM`** |
 | **Newly Crowded 5 Å Neighbors** | — | `THR 854`, `LEU 844`, `LYS 745` | **Gatekeeper pocket remodeling** |
 
-> **Scientific Takeaway:** *AlphaMissense evaluates evolutionary pathogenicity across the protein; OncoGuard's AlphaFold 3 pocket physics layer determines whether a mutation physically jams a specific cancer drug—exposing localized clashes that global `ipTM` scores can mask.*
+> **Scientific Takeaway:** *AlphaMissense evaluates evolutionary pathogenicity across the protein; OncoGuard's pocket physics layer determines whether a mutation physically jams a specific cancer drug—catching localized clashes that global `ipTM` scores can mask.*
 
 ---
 
-## Architecture & Tech Stack
-
-OncoGuard separates **deterministic scientific computation**, **keyless public bioinformatics APIs**, and **server-side generative AI** into three isolated layers:
+## Architecture & Data Provenance
 
 ```text
-┌───────────────────────────────────────────────────────────────────────────┐
-│  FRONTEND (React + TypeScript + Vite + 3Dmol.js)                          │
-│  • 4-Tab Workbench, 3D WebGL Viewer, Cached PNG Snapshot, HTML/PDF Export │
-│  • Zero API keys bundled (vite.config.ts injects no secrets)              │
-└──────────────────────────┬────────────────────────────┬───────────────────┘
-                           │ Keyless Public APIs        │ JSON over HTTPS
-                           ▼                            ▼
-┌─────────────────────────────────────────┐  ┌──────────────────────────────┐
-│  PUBLIC BIOINFORMATICS DATA (Client)    │  │  NODE.JS PROXY (server.ts)   │
-│  • AlphaFold 3 .cif + Biopython JSON    │  │  • process.env.GEMINI_API_KEY│
-│  • EMBL-EBI AlphaFold DB (AF2 PDB/CIF)  │  │  • Per-IP Rate Limiter       │
-│  • AlphaMissense CSV (amAnnotationsUrl) │  │  • Schema & Size Validation  │
-│  • ClinicalTrials.gov v2 API            │  │  • Security Headers          │
-└─────────────────────────────────────────┘  └──────────────┬───────────────┘
-                                                            │ @google/genai
-                                                            ▼
-                                             ┌──────────────────────────────┐
-                                             │  GEMINI API (Server-Side)    │
-                                             │  • gemini-3.5-flash-lite     │
-                                             │  • Interactions API          │
-                                             │  • Google Search Grounding   │
-                                             └──────────────────────────────┘
+┌────────────────────────────────────────────────────────────────────────────┐
+│  CLIENT WORKBENCH (React + TypeScript + Vite + 3Dmol.js + Pure SVG)        │
+│  • Unified Search, Library, Local History, 4-Step Tabs, ? Guide, Export    │
+│  • Deterministic Browser Math: 5 Å 3D Neighbor Geometry & BLOSUM62 Deltas  │
+│  • Zero API keys bundled in browser code                                   │
+└──────────────────────────┬──────────────────────────────┬──────────────────┘
+                           │ Keyless Public APIs          │ JSON over HTTPS
+                           ▼                              ▼
+┌───────────────────────────────────────────┐  ┌─────────────────────────────┐
+│  PUBLIC BIOINFORMATICS & PRE-COMPUTED     │  │  NODE.JS PROXY (server.ts)  │
+│  • Pre-computed AF3 .cif + Biopython JSON │  │  • process.env.GEMINI_API_KEY
+│  • UniProt REST API (Human Autocomplete)  │  │  • 15 req/min IP Rate Limit │
+│  • EMBL-EBI AlphaFold DB (AF2 PDB/CIF)    │  │  • 50 KB Cap & Validation   │
+│  • AlphaMissense CSV (amAnnotationsUrl)   │  │  • HTTP Security Headers    │
+│  • ClinicalTrials.gov v2 API              │  └──────────────┬──────────────┘
+└───────────────────────────────────────────┘                 │ @google/genai
+                                                              ▼
+                                               ┌─────────────────────────────┐
+                                               │  GEMINI API (Server-Side)   │
+                                               │  • gemini-3.5-flash-lite    │
+                                               │  • Interactions API         │
+                                               │  • Google Search Grounding  │
+                                               └─────────────────────────────┘
 ```
 
 ---
 
-## Security, Privacy & AI Safety Guardrails
+## Security, Privacy & AI Safety Architecture
 
-1. **Zero Client-Side Secret Exposure:** `process.env.GEMINI_API_KEY` and `@google/genai` execute strictly inside `server.ts`. No API keys are hardcoded, committed to Git, or bundled into browser JavaScript.
-2. **Per-IP Rate Limiting & Request Validation:** Server-side Gemini endpoints enforce per-IP rate limits (15 req/min), strict JSON payload size caps (50 KB), field schema sanitization, and separation of user data from system prompts to mitigate abuse and prompt injection.
-3. **Zero-Hallucination Deterministic Grounding:** Gemini never computes atomic distances, SASA, pocket volume, BLOSUM62, or AlphaMissense scores—verified biophysical outputs are locked prior to synthesis and paired with live Google Search Grounding.
-4. **Automated Structural QC Guardrails:** Flags low-confidence AlphaFold regions (`pLDDT < 70` / `< 50`) and highlights local-vs-global `ipTM` divergence directly in the UI and exported reports.
-5. **Privacy-by-Design (Zero PHI Persistence):** Stateless architecture operating strictly on de-identified gene, UniProt, variant, and drug strings—no patient names, dates of birth, or MRNs are stored or logged.
-6. **HTTP Hardening & XSS-Safe Reporting:** Enforces `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and `Permissions-Policy` headers, validates `https://` citation URLs (`rel="noopener noreferrer"`), and HTML-escapes all interpolated values in exported MTB reports.
+1. **Server-Only API Key Proxy:** `GEMINI_API_KEY` and `@google/genai` execute exclusively inside `server.ts`. No secrets are hardcoded, prefixed with `VITE_`, committed to Git, or shipped in browser bundles.
+2. **Rate Limiting & Input Validation:** Server endpoints enforce per-IP rate limits (`15 req/min`, HTTP `429`), a `50 KB` JSON payload limit, control-character stripping, and strict separation between user data and system instructions.
+3. **Deterministic Grounding (Zero Math Hallucination):** Atomic clash distances, pocket SASA/volume, 5 Å neighbors, BLOSUM62 shifts, and AlphaMissense scores are computed deterministically before Gemini runs, paired with live Google Search Grounding for verifiable citations.
+4. **Automated Structural QC Guardrails:** Automatically flags local-vs-global `pLDDT`/`ipTM` divergence, low-confidence AlphaFold spans (`pLDDT < 70` / `< 50`), and `< 2.20 Å` steric clashes.
+5. **Privacy-by-Design (Zero PHI Persistence):** Stateless server architecture operating exclusively on de-identified gene, UniProt, mutation, and drug inputs. Session history (`oncoguard_history_v1`) stores only de-identified target metadata locally in the user's browser—never raw clinical text or patient identifiers.
+6. **HTTP Hardening & XSS-Safe Export:** Enforces `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and `Permissions-Policy`, validates `http(s)://` citation links (`rel="noopener noreferrer"`), and strictly HTML-escapes all values inside exported MTB briefs.
 
 ---
 
@@ -118,7 +121,7 @@ OncoGuard separates **deterministic scientific computation**, **keyless public b
 ### Run Locally
 ```bash
 # 1. Clone the repository
-git clone [https://github.com/PranjalKulkarni23/OncoGuard-Gemini-Sprint.git](https://github.com/PranjalKulkarni23/OncoGuard-Gemini-Sprint.git)
+git clone [https://github.com/pranjal231202/OncoGuard-Gemini-Sprint.git](https://github.com/pranjal231202/OncoGuard-Gemini-Sprint.git)
 cd OncoGuard-Gemini-Sprint
 
 # 2. Install dependencies
@@ -126,30 +129,31 @@ npm install
 
 # 3. Configure environment variables (never commit .env)
 cp .env.example .env
-# Add your key to .env:
+# Add your key inside .env:
 # GEMINI_API_KEY=your_api_key_here
 
 # 4. Start the development server
 npm run dev
 ```
 
-### Deploy to Cloud Run (from Google AI Studio)
-1. Store `GEMINI_API_KEY` inside **Settings → Secrets** (never in source code or tracked `.env` files).
-2. Click **Publish** in Google AI Studio Build Mode, select your Google Cloud project, and deploy to Cloud Run.
-3. Verify the live HTTPS endpoint in an Incognito browser window.
+### Deploy to Cloud Run (Google AI Studio)
+1. Store `GEMINI_API_KEY` inside **Settings → Secrets** (never in source files or tracked `.env` files).
+2. Click **Publish** in Google AI Studio Build Mode, choose your Google Cloud project, optionally select a custom `.ai.studio` URL, and deploy to Cloud Run.
+3. Verify the deployed HTTPS link in an Incognito window (test one **Generate Clinical Brief** and one **Import 2D NGS** run).
 
 ---
 
 ## Data Sources & Attribution
 
 * **AlphaFold 3 & Biopython:** Pre-computed 4-state kinase–inhibitor `.cif` complexes and deterministic structural pocket metrics.
-* **AlphaFold Protein Structure Database (EMBL-EBI / Google DeepMind):** Live human protein structures via `alphafold.ebi.ac.uk`.
-* **AlphaMissense (Google DeepMind):** Per-variant pathogenicity scores retrieved via AlphaFold DB (`amAnnotationsUrl`, CC-BY-4.0).
-* **ClinicalTrials.gov:** Live recruiting oncology study metadata via the public v2 API.
-* **Google Gemini (`gemini-3.5-flash-lite`):** Server-side grounded clinical synthesis and 2D NGS entity extraction with Grounding with Google Search.
+* **AlphaFold Protein Structure Database (EMBL-EBI / Google DeepMind):** Live human protein structures and `pLDDT` scores (`alphafold.ebi.ac.uk`, CC-BY-4.0).
+* **AlphaMissense (Google DeepMind):** Per-variant pathogenicity predictions retrieved via AlphaFold DB (`amAnnotationsUrl`).
+* **UniProtKB (EMBL-EBI / SIB / PIR):** Live reviewed human proteome search via the public UniProt REST API.
+* **ClinicalTrials.gov (NIH / NLM):** Live recruiting oncology trial metadata via the public v2 API.
+* **Google Gemini (`gemini-3.5-flash-lite`):** Server-side 2D NGS structured extraction and Google Search–grounded MTB clinical synthesis.
 
 ---
 
 ## Disclaimer
 
-OncoGuard is an educational and research decision-support prototype designed to assist structural biologists and Molecular Tumor Boards in visualizing structure–resistance relationships. It is **not** a validated clinical diagnostic tool and must not be used as the sole basis for patient treatment decisions. Always verify therapeutic options against official FDA labels, NCCN/OncoKB guidelines, and certified clinical pathology reports.
+OncoGuard is an educational and research decision-support prototype designed to assist structural biologists and Molecular Tumor Boards in visualizing mutation–drug relationships. It is **not** a clinical diagnostic device and must not be used as the sole basis for patient care. Always verify clinical decisions against official FDA labels, NCCN/OncoKB guidelines, and certified pathology reports.
