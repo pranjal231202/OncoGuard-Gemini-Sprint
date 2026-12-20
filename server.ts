@@ -23,6 +23,8 @@ import type {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+const ACTIVE_BRIEF_MODEL = process.env.GEMINI_MODEL?.trim() || AI_CONFIG.model;
+
 const NON_DIAGNOSTIC_DISCLAIMER =
   'Research & Decision-Support Only: This AI-synthesized Molecular Tumor Board brief is intended solely for research and educational structural interpretation downstream of certified clinical NGS reports. It is not a medical device, does not provide a diagnosis, and must be independently verified against primary NCCN/OncoKB guidelines, FDA labeling, and multidisciplinary clinical judgment before informing patient care.';
 
@@ -476,7 +478,7 @@ DATA BOUNDARY & PROMPT-INJECTION DEFENSE:
 
 STRICT GROUNDING & ZERO-MATH RULES:
 1. NEVER perform new structural calculations, alter, re-round, or invent structural/biophysical numbers. Cite ONLY the exact verified deterministic numbers supplied in <CASE_CONTEXT_JSON>.
-2. Use Google Search grounding to retrieve and verify current resistance literature from OncoKB, CIViC, NCCN guidelines, FDA prescribing labels, and peer-reviewed PubMed/journal publications.
+2. MANDATORY GROUNDING STEP: Before drafting any section, execute 2 targeted searches (at most 3) using the Google Search tool for the active gene, mutation, and drug (for example: '<GENE> <MUTATION> <DRUG> resistance OncoKB NCCN FDA' and 'PubMed <GENE> <MUTATION> <DRUG> resistance mechanism'). Base literature claims on those retrieved results and cite them rather than relying only on memory or <CASE_CONTEXT_JSON>.
 3. Explicitly reference our QC confidence status (pLDDT / ipTM / steric clash guardrail), AlphaMissense pathogenicity metrics when present, and the live ClinicalTrials.gov NCT IDs provided in the structured data (or note if none were returned).
 4. Format your response into EXACTLY these 3 markdown headings with NO preamble before heading 01 and NO extra top-level sections after heading 03:
 
@@ -965,7 +967,7 @@ async function createServer() {
       try {
         const interaction = await generateWithRetry(() =>
           ai.interactions.create({
-            model: AI_CONFIG.model,
+            model: ACTIVE_BRIEF_MODEL,
             input: structuredInput,
             system_instruction: systemInstruction,
             // Grounding with Google Search ONLY (never combined with function calling)
@@ -1098,7 +1100,7 @@ async function createServer() {
 
         const result: ClinicalBriefResult = {
           audience: payload.audience,
-          model: AI_CONFIG.model,
+          model: ACTIVE_BRIEF_MODEL,
           generatedAt: new Date().toISOString(),
           caseKey: `${payload.geneSymbol}|${payload.mutationRaw}|${payload.failingDrug}|${payload.mode}`,
           sections,
